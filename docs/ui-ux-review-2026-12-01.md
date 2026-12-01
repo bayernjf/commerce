@@ -38,3 +38,29 @@ growth-os 是“API-first + 人工评审”的业务系统，当前没有前端�
 
 - growth-os 是否计划自建前端？若近期不做，GO-04 用 CLI 而不是仓促做页面。
 - 列表数据规模预计多少？若长期 <100 条，分页可降为 P3，但仍建议预留协议。
+
+## 修复记录（2026-12-02）
+
+| 编号 | 状态 | 实现 | 验收证据 |
+|---|---|---|---|
+| GO-01 | 完成 | 新增 `GET /openapi.json`，由 Hono `app.routes` 运行时生成 OpenAPI 3.1，避免手写清单漂移；`GET /docs` 提供 Swagger UI。每个 `/api/v1`、`/mcp`、`/pub`、健康与指标路由都有 operation、security、参数和 2XX/400/401/404/409/422/5XX schema；研究核心资源有详细组件 schema | smoke 输出 63 paths / 55 个 `/api/v1` paths；`tests/openapi.test.ts` 校验路径参数转换、Bearer security、requestBody 与错误响应 |
+| GO-02 | 完成（协议层） | 新增 `src/api/pagination.ts`；所有列表与嵌套事件列表统一 `{items,nextCursor}`；默认 50、上限 200，游标为不透明 base64 offset；非法 limit/cursor 返回 400 | 3 个 topic 分两页取完（2+1，末页 `nextCursor:null`）；`limit=0` 与伪造 cursor 均 400；sales/crm 既有列表断言已迁移 |
+| GO-03 | 完成 | 新增 `createHealthApp`：`/livez` 仅进程存活；`/healthz` 与 `/readyz` 检查数据库、迁移 pending、search 凭据，返回 version/uptime/db/searchMode/provider；未就绪 503 且 `ok:false`；健康端点无 Bearer guard | `tests/health-http.test.ts` 覆盖 ready、数据库关闭后 503、online 缺凭据 503；smoke 首次请求即拿到 version/db/search |
+| GO-04 | 完成 | 新增 `src/cli/review.ts` 与 `npm run review`：list（默认 pending_review，支持 status/topic/limit）、topics、confirm、reject、report（`--out` 保存 markdown）、`--json`；token 缺失给出明确提示，usage exit 2、API exit 1 | 真实启动 18888 服务后，CLI 完成 topics/list/confirm 后 confirmed 列表、report 写入 `/tmp/gos-review/report.md`；无 token 时提示 `GROWTH_API_TOKEN is required` |
+| GO-05 | 完成 | 新增 `GET /api/v1/research/insights?status=&topicId=` 与 `/topics/:id/reports`；README 增加完整错误码表（400/401/404/409/422/503/500）与 retryable/修复动作；OpenAPI 声明 Error/ProblemDetails | README 错误表覆盖全部 `GrowthErrorCode` + middleware 401；OpenAPI 每个 operation 引用统一错误响应 |
+| GO-06 | 完成 | 新增 `scripts/smoke.mjs` 与 `npm run smoke`：自动 build、空闲端口、临时 sqlite、健康、建 topic、离线 run、取 report、评审 insight、校验 OpenAPI；结束清理进程与临时目录 | 实跑输出 6 步全绿：health、topic、3 signals/2 insights、report 1116 chars、insight confirmed、63 paths |
+
+验证结果：
+
+- `npm run check:migrations`：15 对 sqlite/postgres 迁移一致。
+- `npm run typecheck`、`npm run lint`：通过。
+- `npm test`：38 个测试文件、238 个测试通过。
+- `npm run smoke`：6 步全绿，`smoke: ok`。
+- `npm run review --` 在真实服务上完成列表、确认、报告导出。
+
+保留项：
+
+- 分页目前是服务层内存切片（repository 仍返回全量）；协议已稳定，数据量增长后应下推到 SQL `LIMIT/OFFSET` 或键集游标。
+- OpenAPI 对非研究核心资源使用通用 object schema；路由覆盖完整，但字段级 schema 仍需逐步补全。
+- `/docs` 的 Swagger UI 资源来自 unpkg；离线环境可读 `/openapi.json`，但页面样式/交互需要 CDN。
+- `review list` 默认只取一页（最大 200），超出时提示 nextCursor；未实现自动翻页。
