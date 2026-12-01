@@ -4,6 +4,7 @@ import type { LeadService } from '../crm/lead-service.js';
 import type { LeadStatus } from '../crm/types.js';
 import { growthOnError } from './on-error.js';
 import { readJsonBody } from './read-json.js';
+import { sendPage } from './pagination.js';
 import { secureEqual } from '../util/hash.js';
 
 export interface CrmAppDeps {
@@ -40,7 +41,7 @@ export function createCrmApp(deps: CrmAppDeps): Hono {
     return c.json(contact, 201);
   });
 
-  app.get('/api/v1/crm/contacts', async (c) => c.json(await deps.service.listContacts()));
+  app.get('/api/v1/crm/contacts', async (c) => sendPage(c, await deps.service.listContacts()));
   app.get('/api/v1/crm/contacts/:id', async (c) =>
     c.json(await deps.service.getContact(c.req.param('id'))),
   );
@@ -61,7 +62,7 @@ export function createCrmApp(deps: CrmAppDeps): Hono {
 
   app.get('/api/v1/crm/leads', async (c) => {
     const status = c.req.query('status');
-    return c.json(await deps.service.listLeads(status as LeadStatus | undefined));
+    return sendPage(c, await deps.service.listLeads(status as LeadStatus | undefined));
   });
 
   // promote high-intent signals -> leads (idempotent)
@@ -96,7 +97,7 @@ export function createCrmApp(deps: CrmAppDeps): Hono {
   });
 
   app.get('/api/v1/crm/leads/:id/events', async (c) =>
-    c.json(await deps.service.listLeadEvents(c.req.param('id'))),
+    sendPage(c, await deps.service.listLeadEvents(c.req.param('id'))),
   );
 
   app.post('/api/v1/crm/leads/:id/followups', async (c) => {
@@ -111,7 +112,7 @@ export function createCrmApp(deps: CrmAppDeps): Hono {
   });
 
   app.get('/api/v1/crm/leads/:id/followups', async (c) =>
-    c.json(await deps.service.listFollowups(c.req.param('id'))),
+    sendPage(c, await deps.service.listFollowups(c.req.param('id'))),
   );
 
   app.post('/api/v1/crm/followups/:id/complete', async (c) => {
@@ -120,7 +121,7 @@ export function createCrmApp(deps: CrmAppDeps): Hono {
   });
 
   // watch tick (stub): due followups
-  app.get('/api/v1/crm/watch/due', async (c) => c.json(await deps.service.listDueFollowups()));
+  app.get('/api/v1/crm/watch/due', async (c) => sendPage(c, await deps.service.listDueFollowups()));
 
   return app;
 }

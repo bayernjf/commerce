@@ -65,6 +65,14 @@ export class ResearchService {
     return this.repo.listSignals(topicId);
   }
 
+  listInsights(topicId?: string, status?: InsightStatus): Promise<Insight[]> {
+    return this.repo.listInsights(topicId, status);
+  }
+
+  listReports(topicId: string): Promise<ResearchReport[]> {
+    return this.repo.listReports(topicId);
+  }
+
   async getReport(id: string): Promise<ResearchReport> {
     const report = await this.repo.getReport(id);
     if (!report) throw Errors.notFound(`report ${id}`);

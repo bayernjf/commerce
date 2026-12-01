@@ -4,6 +4,7 @@
 import { Hono } from 'hono';
 import { growthOnError } from './on-error.js';
 import { readJsonBody } from './read-json.js';
+import { sendPage } from './pagination.js';
 import { secureEqual } from '../util/hash.js';
 import type { SalesService } from '../sales/sales-service.js';
 
@@ -44,10 +45,10 @@ export function createSalesApp(deps: SalesAppDeps): Hono {
     return c.json(quote, 201);
   });
 
-  app.get('/api/v1/sales/quotes', async (c) => c.json(await deps.service.listQuotes()));
+  app.get('/api/v1/sales/quotes', async (c) => sendPage(c, await deps.service.listQuotes()));
   app.get('/api/v1/sales/quotes/:id', async (c) => c.json(await deps.service.getQuote(c.req.param('id'))));
   app.get('/api/v1/sales/quotes/:id/events', async (c) =>
-    c.json(await deps.service.listQuoteEvents(c.req.param('id'))),
+    sendPage(c, await deps.service.listQuoteEvents(c.req.param('id'))),
   );
 
   app.post('/api/v1/sales/quotes/:id/send', async (c) => {
@@ -99,10 +100,10 @@ export function createSalesApp(deps: SalesAppDeps): Hono {
     }
     return c.json(await deps.service.createOrder(body.contractId, body.note ?? ''), 201);
   });
-  app.get('/api/v1/sales/orders', async (c) => c.json(await deps.service.listOrders()));
+  app.get('/api/v1/sales/orders', async (c) => sendPage(c, await deps.service.listOrders()));
   app.get('/api/v1/sales/orders/:id', async (c) => c.json(await deps.service.getOrder(c.req.param('id'))));
   app.get('/api/v1/sales/orders/:id/events', async (c) =>
-    c.json(await deps.service.listOrderEvents(c.req.param('id'))),
+    sendPage(c, await deps.service.listOrderEvents(c.req.param('id'))),
   );
   app.post('/api/v1/sales/orders/:id/deliver', async (c) => {
     const body = (await c.req.json().catch(() => ({}))) as { note?: string };

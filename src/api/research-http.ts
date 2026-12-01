@@ -3,6 +3,7 @@ import { GrowthError } from '../research/errors.js';
 import type { ResearchService } from '../research/research-service.js';
 import type { SignalType } from '../research/types.js';
 import { growthOnError } from './on-error.js';
+import { sendPage } from './pagination.js';
 import { readJsonBody } from './read-json.js';
 import { secureEqual } from '../util/hash.js';
 
@@ -13,8 +14,6 @@ export interface ResearchAppDeps {
 
 export function createResearchApp(deps: ResearchAppDeps): Hono {
   const app = new Hono();
-
-  app.get('/healthz', (c) => c.json({ ok: true }));
 
   app.use('/api/v1/*', async (c, next) => {
     if (deps.apiToken) {
@@ -43,9 +42,13 @@ export function createResearchApp(deps: ResearchAppDeps): Hono {
     return c.json(topic, 201);
   });
 
-  app.get('/api/v1/research/topics', async (c) => c.json(await deps.service.listTopics()));
+  app.get('/api/v1/research/topics', async (c) => sendPage(c, await deps.service.listTopics()));
   app.get('/api/v1/research/topics/:id', async (c) =>
     c.json(await deps.service.getTopic(c.req.param('id'))),
+  );
+
+  app.get('/api/v1/research/topics/:id/reports', async (c) =>
+    sendPage(c, await deps.service.listReports(c.req.param('id'))),
   );
 
   // run
@@ -60,7 +63,24 @@ export function createResearchApp(deps: ResearchAppDeps): Hono {
   app.get('/api/v1/research/signals', async (c) => {
     const topicId = c.req.query('topicId');
     if (!topicId) throw new GrowthError('VALIDATION_FAILED', 'topicId query is required', 400);
-    return c.json(await deps.service.listSignals(topicId));
+    return sendPage(c, await deps.service.listSignals(topicId));
+  });
+
+  app.get('/api/v1/research/insights', async (c) => {
+    const topicId = c.req.query('topicId') || undefined;
+    const rawStatus = c.req.query('status') || undefined;
+    const status =
+      rawStatus === 'pending_review' || rawStatus === 'confirmed' || rawStatus === 'rejected'
+        ? rawStatus
+        : undefined;
+    if (rawStatus && !status) {
+      throw new GrowthError(
+        'VALIDATION_FAILED',
+        'status must be pending_review, confirmed or rejected',
+        400,
+      );
+    }
+    return sendPage(c, await deps.service.listInsights(topicId, status));
   });
 
   // insights review

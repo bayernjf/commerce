@@ -37,6 +37,8 @@ import { createSalesApp } from './api/sales-http.js';
 import { assertFailClosedBoot, assertMailCompliance, authPosture } from './util/boot.js';
 import { GrowthMetricsService } from './observability/prometheus.js';
 import { createMetricsApp } from './api/metrics-http.js';
+import { createHealthApp } from './api/health-http.js';
+import { buildOpenApi, swaggerHtml } from './api/openapi.js';
 
 async function createDriver(): Promise<StorageDriver> {
   const config = loadConfig();
@@ -94,6 +96,8 @@ async function main(): Promise<void> {
 
   const repo = new ResearchRepository(driver);
   const provider = createSearchProvider(config);
+  const startedAt = Date.now();
+  const version = process.env.GROWTH_VERSION ?? '0.1.0';
   const researchService = new ResearchService({ repo, provider, scoring: config.scoring });
 
   const crmRepo = new CrmRepository(driver);
@@ -137,6 +141,13 @@ async function main(): Promise<void> {
 
   const app = new Hono();
   app.route('/', createMetricsApp({ service: new GrowthMetricsService(driver) }));
+  app.route('/', createHealthApp({
+    driver,
+    config,
+    providerName: provider.name,
+    version,
+    startedAt,
+  }));
   app.route('/', createResearchApp({ service: researchService, apiToken: config.apiToken }));
   app.route('/', createCrmApp({ service: crmService, apiToken: config.apiToken }));
   app.route('/', createLeadImportApp({ service: crmService, apiToken: config.apiToken }));
@@ -144,6 +155,14 @@ async function main(): Promise<void> {
   app.route('/', createMatchApp({ service: matchService, apiToken: config.apiToken }));
   app.route('/', createSalesApp({ service: salesService, apiToken: config.apiToken }));
   app.route('/', createMcpApp({ service: crmService, mcpToken: config.mcpToken }));
+
+  app.get('/openapi.json', (c) =>
+    c.json(buildOpenApi(app.routes, {
+      version,
+      serverUrl: `http://${config.host}:${config.port}`,
+    })),
+  );
+  app.get('/docs', (c) => c.html(swaggerHtml()));
 
   serve({ fetch: app.fetch, hostname: config.host, port: config.port }, () => {
     // One line stating the current authorization posture so operators can
