@@ -84,7 +84,7 @@ describe('sales http happy path and validation', () => {
     });
     expect(order.status).toBe(201);
     const list = await app.request('/api/v1/sales/orders', { headers: auth });
-    expect((await list.json()).length).toBe(1);
+    expect(((await list.json()) as { items: unknown[] }).items.length).toBe(1);
   });
 
   it('400 when creating a contract without quoteId', async () => {
@@ -150,7 +150,7 @@ describe('sales http fulfillment and invoices', () => {
     expect((await verified.json()).deliveryStatus).toBe('verified');
 
     const events = await app.request(`/api/v1/sales/orders/${orderId}/events`, { headers: auth });
-    expect((await events.json()).map((e: { toStatus: string }) => e.toStatus)).toEqual([
+    expect(((await events.json()) as { items: Array<{ toStatus: string }> }).items.map((e) => e.toStatus)).toEqual([
       'delivered',
       'verified',
     ]);

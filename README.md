@@ -87,6 +87,7 @@ runs a boot smoke (process up + migrations applied).
 
 ```bash
 npm run check:migrations && npm run typecheck && npm run lint && npm test && npm run build
+npm run smoke              # end-to-end offline API smoke
 ```
 
 - sqlite/pg migrations are paired and validated by `scripts/check-migrations.sh`.
@@ -94,6 +95,74 @@ npm run check:migrations && npm run typecheck && npm run lint && npm test && npm
   (`pg`) not exercised in local CI.
 - `node:sqlite` requires Node 22 with `--experimental-sqlite` (already wired in
   the start/migrate scripts).
+
+## API contract
+
+- `GET /openapi.json` returns the OpenAPI 3.1 document generated from the routes
+  Hono actually registers, so it cannot silently drift from the server.
+- `GET /docs` renders Swagger UI from that document. The UI page loads its
+  assets from unpkg; `/openapi.json` works without network access to the CDN.
+- Every `/api/v1/*` operation declares Bearer auth; `/pub/*` callbacks declare
+  none (they are HMAC-gated); `/mcp` uses its own token scheme.
+
+### Pagination
+
+All list endpoints return `{ "items": [...], "nextCursor": "..." }`. Pass
+`?limit=` (default 50, max 200) and `?cursor=` with the previous `nextCursor`.
+`nextCursor` is `null` on the last page. The cursor is opaque base64 JSON; do
+not construct it. Invalid limits or cursors return `400 VALIDATION_FAILED`.
+Nested event lists follow the same envelope.
+
+### Health and readiness
+
+- `GET /livez` only proves the process is up (`{ok,status,version,uptimeSeconds}`).
+- `GET /healthz` is readiness: it checks the database, applied migrations and
+  the search-provider credentials. It returns `200` when ready and `503`
+  (`ok:false`, `status:"degraded"`) when a dependency is missing. It also
+  reports `version`, `db.dialect`, `searchMode`, `provider` and the pending
+  migration list. `GET /readyz` is an alias.
+- Health endpoints do not require the API token so probes stay simple.
+
+### Operator review CLI
+
+```bash
+export GROWTH_URL=http://127.0.0.1:8788
+export GROWTH_API_TOKEN=<token>
+
+npm run review -- list                         # pending insights
+npm run review -- confirm <insightId>
+npm run review -- reject <insightId>
+npm run review -- topics
+npm run review -- report <reportId> --out report.md
+```
+
+`--json` prints raw API JSON. The CLI exits `2` for usage errors, `1` for API
+or credential failures, and prints the server's `code/message` without hiding
+the HTTP status.
+
+### One-command smoke
+
+`npm run smoke` builds, starts a throwaway sqlite server on a free port, checks
+readiness, creates a topic, runs offline research, fetches the report, reviews
+one insight and validates the OpenAPI route count. It never touches the
+configured database or network search.
+
+### Error codes
+
+Every error uses `{code,message,retryable}`; `details` is optional.
+
+| HTTP | code | retryable | Meaning / next action |
+|---|---|---|---|
+| 400 | `VALIDATION_FAILED` | false | Malformed JSON, missing field or bad query/cursor. Fix the request; check `/openapi.json`. |
+| 401 | `UNAUTHORIZED` | false | Missing/invalid Bearer token or callback signature. Set `GROWTH_API_TOKEN` / `GROWTH_OUTREACH_CALLBACK_SECRET`. |
+| 404 | `NOT_FOUND` | false | Unknown id. List first, then retry with a current id. |
+| 409 | `CONFLICT` | false | State already exists in the requested form. |
+| 409 | `INVALID_TRANSITION` | false | Illegal lead/quote/order transition. Read the resource's events. |
+| 422 | `CREDENTIAL_MISSING` | false | Online search selected without base URL/key. Set `GROWTH_SEARCH_BASE_URL` and `GROWTH_SEARCH_API_KEY`, or use offline mode. |
+| 503 | `SEARCH_UNAVAILABLE` | true | Search provider failed. Retry after checking the provider. |
+| 503 | `DECISION_UNAVAILABLE` | true | zeus approval backend unavailable. Retry after checking zeus. |
+| 503 | `MAIL_UNAVAILABLE` | true | SMTP send failed. Retry after checking mail settings. |
+| 500 | ProblemDetails (`title/detail/instance`) | maybe | Unhandled server fault; details are logged server-side only. |
 
 ## Configuration
 

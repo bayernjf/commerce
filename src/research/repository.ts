@@ -231,10 +231,21 @@ export class ResearchRepository {
     }
   }
 
-  async listInsights(topicId: string): Promise<Insight[]> {
+  async listInsights(topicId?: string, status?: InsightStatus): Promise<Insight[]> {
+    const where: string[] = [];
+    const params: unknown[] = [];
+    if (topicId) {
+      where.push('topic_id = ?');
+      params.push(topicId);
+    }
+    if (status) {
+      where.push('status = ?');
+      params.push(status);
+    }
+    const clause = where.length > 0 ? ` WHERE ${where.join(' AND ')}` : '';
     const rows = await this.driver.all<InsightRow>(
-      'SELECT * FROM insights WHERE topic_id = ? ORDER BY created_at ASC',
-      [topicId],
+      `SELECT * FROM insights${clause} ORDER BY created_at ASC`,
+      params,
     );
     return rows.map((r) => this.mapInsight(r));
   }
@@ -295,11 +306,23 @@ export class ResearchRepository {
     );
   }
 
+  async listReports(topicId: string): Promise<ResearchReport[]> {
+    const rows = await this.driver.all<ReportRow>(
+      'SELECT * FROM research_reports WHERE topic_id = ? ORDER BY version DESC',
+      [topicId],
+    );
+    return Promise.all(rows.map((r) => this.mapReport(r)));
+  }
+
   async getReport(id: string): Promise<ResearchReport | undefined> {
     const row = await this.driver.get<ReportRow>('SELECT * FROM research_reports WHERE id = ?', [
       id,
     ]);
     if (!row) return undefined;
+    return this.mapReport(row);
+  }
+
+  private async mapReport(row: ReportRow): Promise<ResearchReport> {
     const insightIds = parse<string[]>(row.insight_ids);
     const all = await this.listInsights(row.topic_id);
     const byId = new Map(all.map((i) => [i.id, i]));

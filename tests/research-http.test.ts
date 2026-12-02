@@ -26,13 +26,6 @@ async function buildApp(options?: { apiToken?: string; mode?: 'offline' | 'onlin
 }
 
 describe('research HTTP API', () => {
-  it('healthz', async () => {
-    const app = await buildApp();
-    const res = await app.request('/healthz');
-    expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ ok: true });
-  });
-
   it('creates a topic and runs research, then fetches the report', async () => {
     const app = await buildApp();
 
@@ -100,6 +93,53 @@ describe('research HTTP API', () => {
     });
     expect(run.status).toBe(422);
     expect((await run.json()) as { code: string }).toMatchObject({ code: 'CREDENTIAL_MISSING' });
+  });
+
+  it('paginates topic lists with an opaque cursor instead of returning everything', async () => {
+    const app = await buildApp();
+    for (const title of ['one', 'two', 'three']) {
+      await app.request('/api/v1/research/topics', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title, keywords: ['ai'] }),
+      });
+    }
+    const first = await app.request('/api/v1/research/topics?limit=2');
+    expect(first.status).toBe(200);
+    const firstPage = (await first.json()) as { items: unknown[]; nextCursor: string | null };
+    expect(firstPage.items.length).toBe(2);
+    expect(firstPage.nextCursor).toBeTruthy();
+    const second = await app.request(
+      `/api/v1/research/topics?limit=2&cursor=${encodeURIComponent(firstPage.nextCursor!)}`,
+    );
+    const secondPage = (await second.json()) as { items: unknown[]; nextCursor: string | null };
+    expect(secondPage.items.length).toBe(1);
+    expect(secondPage.nextCursor).toBeNull();
+
+    const bad = await app.request('/api/v1/research/topics?limit=0');
+    expect(bad.status).toBe(400);
+    const badCursor = await app.request('/api/v1/research/topics?cursor=not-a-cursor');
+    expect(badCursor.status).toBe(400);
+  });
+
+  it('lists insights waiting for review', async () => {
+    const app = await buildApp();
+    const create = await app.request('/api/v1/research/topics', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: 'Demand', keywords: ['ai crm'], signalTypes: [...SIGNAL_TYPES] }),
+    });
+    const topic = (await create.json()) as { id: string };
+    await app.request('/api/v1/research/run', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ topicId: topic.id }),
+    });
+    const res = await app.request('/api/v1/research/insights?status=pending_review');
+    expect(res.status).toBe(200);
+    const page = (await res.json()) as { items: Array<{ status: string }>; nextCursor: null };
+    expect(page.items.length).toBeGreaterThan(0);
+    expect(page.items.every((i) => i.status === 'pending_review')).toBe(true);
   });
 
   it('answers 400 VALIDATION_FAILED for a malformed JSON body (2026-11-02 review P2-6)', async () => {

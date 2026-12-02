@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import type { MatchService } from '../match/match-service.js';
 import { growthOnError } from './on-error.js';
 import { readJsonBody } from './read-json.js';
+import { sendPage } from './pagination.js';
 import { secureEqual } from '../util/hash.js';
 
 export interface MatchAppDeps {
@@ -42,7 +43,7 @@ export function createMatchApp(deps: MatchAppDeps): Hono {
     return c.json(demand, 201);
   });
 
-  app.get('/api/v1/match/demands', async (c) => c.json(await deps.service.listDemands()));
+  app.get('/api/v1/match/demands', async (c) => sendPage(c, await deps.service.listDemands()));
 
   // supplier offers
   app.post('/api/v1/match/offers', async (c) => {
@@ -62,12 +63,12 @@ export function createMatchApp(deps: MatchAppDeps): Hono {
     return c.json(offer, 201);
   });
 
-  app.get('/api/v1/match/offers', async (c) => c.json(await deps.service.listOffers()));
+  app.get('/api/v1/match/offers', async (c) => sendPage(c, await deps.service.listOffers()));
 
   // run matching
   app.post('/api/v1/match/run', async (c) => c.json(await deps.service.runMatch()));
 
-  app.get('/api/v1/match/matches', async (c) => c.json(await deps.service.listMatches()));
+  app.get('/api/v1/match/matches', async (c) => sendPage(c, await deps.service.listMatches()));
 
   app.get('/api/v1/match/matches/:id/introduction', async (c) =>
     c.json(await deps.service.buildIntroduction(c.req.param('id'))),

@@ -19,7 +19,9 @@
     "migrate:pg:status": "node scripts/migrate.mjs status --driver postgres",
     "check:migrations": "bash scripts/check-migrations.sh",
     "backup": "node --experimental-sqlite scripts/backup-growth-os.mjs",
-    "restore": "node --experimental-sqlite scripts/restore-growth-os.mjs"
+    "restore": "node --experimental-sqlite scripts/restore-growth-os.mjs",
+    "review": "node dist/cli/review.js",
+    "smoke": "npm run build && node --experimental-sqlite scripts/smoke.mjs"
   },
   "dependencies": {
     "@hono/node-server": "^1.13.0",
