@@ -312,6 +312,7 @@ describe('createDraftProvider', () => {
       loomMode: 'off',
       draftMode: 'inbox',
       draftInboxDir: '/tmp/drafts',
+      publishEnabled: false,
       githubMode: 'off',
       reportDir: '/tmp/reports',
       zeusWebhookMaxSkewSeconds: 300,

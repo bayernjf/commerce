@@ -64,6 +64,12 @@ export interface AppConfig {
   draftMode: 'inbox' | 'loom';
   /** Directory holding one <taskId>.json draft envelope per task. */
   draftInboxDir: string;
+  /**
+   * Top-level publish gate (growth-os isolation). Default false: even with
+   * GA_GITHUB_MODE=online the GitHub publisher stays offline unless this is
+   * explicitly 'true'. Read-only research and CRM access are unaffected.
+   */
+  publishEnabled: boolean;
   /** GitHub publisher (T-D2/D3). off = deterministic offline fake publisher. */
   githubMode: 'off' | 'online';
   /** PAT with repo scope (least privilege); server-side only, never logged. */
@@ -106,7 +112,8 @@ export function loadConfig(): AppConfig {
   const adsMode = process.env.GA_ADS_MODE === 'online' ? 'online' : 'off';
   const sentimentMode = process.env.GA_SENTIMENT_MODE === 'online' ? 'online' : 'off';
   const serpMode = process.env.GA_SERP_MODE === 'online' ? 'online' : 'off';
-  const githubMode = process.env.GA_GITHUB_MODE === 'online' ? 'online' : 'off';
+  const publishEnabled = process.env.GROWTH_ENABLE_PUBLISH === 'true';
+  const githubMode = publishEnabled && process.env.GA_GITHUB_MODE === 'online' ? 'online' : 'off';
   const loomMode = process.env.GA_LOOM_MODE === 'online' ? 'online' : 'off';
   const draftMode = process.env.GA_DRAFT_MODE === 'loom' ? 'loom' : 'inbox';
   return {
@@ -141,6 +148,7 @@ export function loadConfig(): AppConfig {
     loomLanguage: process.env.GA_LOOM_LANGUAGE || undefined,
     draftMode,
     draftInboxDir: process.env.GA_DRAFT_INBOX_DIR ?? './data/drafts',
+    publishEnabled,
     githubMode,
     githubToken: process.env.GA_GITHUB_TOKEN || undefined,
     githubWebhookSecret: process.env.GA_GITHUB_WEBHOOK_SECRET || undefined,

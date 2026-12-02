@@ -29,6 +29,7 @@ const config: AppConfig = {
   loomMode: 'off',
   draftMode: 'inbox',
   draftInboxDir: '/tmp/drafts',
+  publishEnabled: true,
   githubMode: 'online',
   githubToken: 'test-token',
   githubWebhookSecret: '0123456789abcdef0123456789abcdef',

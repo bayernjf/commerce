@@ -488,6 +488,7 @@ async function main(argv: readonly string[]): Promise<void> {
         db: config.dbDriver,
         gsc: config.gscMode,
         zeus: config.zeusMode,
+        publish: config.publishEnabled,
         github: config.githubMode,
         draft: config.draftMode,
       },
@@ -500,7 +501,7 @@ async function main(argv: readonly string[]): Promise<void> {
     } else if (!quietMode) {
       emit(`check-config: ${checked.length} site(s)`);
       if (problems.length === 0) {
-        emit(`config: ok (db=${config.dbDriver} gsc=${config.gscMode} zeus=${config.zeusMode} github=${config.githubMode} draft=${config.draftMode})`);
+        emit(`config: ok (db=${config.dbDriver} gsc=${config.gscMode} zeus=${config.zeusMode} publish=${config.publishEnabled} github=${config.githubMode} draft=${config.draftMode})`);
       } else {
         for (const problem of problems) emit(`config error: ${problem}`);
       }
