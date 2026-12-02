@@ -1,4 +1,5 @@
 // growth-os G5 matching use-case orchestration: create demands/offers, run the
+import type { PageQuery } from '../util/page.js';
 // matching engine, list/accept/reject matches, and ingest signals into entities.
 
 import { Errors } from '../research/errors.js';
@@ -58,12 +59,12 @@ export class MatchService {
     return this.repo.createSupplierOffer(input, this.now());
   }
 
-  listDemands(): Promise<BuyerDemand[]> {
-    return this.repo.listBuyerDemands();
+  listDemands(page?: PageQuery): Promise<BuyerDemand[]> {
+    return this.repo.listBuyerDemands(page);
   }
 
-  listOffers(): Promise<SupplierOffer[]> {
-    return this.repo.listSupplierOffers();
+  listOffers(page?: PageQuery): Promise<SupplierOffer[]> {
+    return this.repo.listSupplierOffers(page);
   }
 
   /** Score every demand × offer and create matches above the threshold (idempotent). */
@@ -83,8 +84,8 @@ export class MatchService {
     return created;
   }
 
-  listMatches(): Promise<Match[]> {
-    return this.repo.listMatches();
+  listMatches(page?: PageQuery): Promise<Match[]> {
+    return this.repo.listMatches(page);
   }
 
   async acceptMatch(id: string): Promise<Match> {

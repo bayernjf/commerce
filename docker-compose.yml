@@ -1,17 +1,26 @@
-# growth-os self-hosted stack, modelled on the growth-agent / model-hub Tier 0
-# deployments. Single-host docker compose; the app binds to loopback only and a
-# reverse proxy on the host (Caddy / nginx) terminates TLS.
+# growth-os self-hosted stack after absorbing growth-agent's execution plane.
+# Single compose manages both planes:
+#   - growth-os (8788): CRM / research / outreach API
+#   - execution (8790): growth orchestration serve (webhooks + healthz)
+#   - execution-batch: scheduler sidecar for daily / production / verify batches
+#   - zeus: decision kernel (builds from the sibling ../zeus repo)
 #
-# Default storage is SQLite under the growth-os-data volume; migrations apply
-# automatically on boot (dist/serve.js runs migrateUp before listening).
-# GROWTH_API_TOKEN is required at boot (fail-closed), so compose refuses to
-# start without it instead of crash-looping: export it or put it in `.env`.
+# Both planes default to SQLite with independent database files (growth-os.db
+# vs growth-agent.db) under their own volumes, so a write on one plane never
+# contends for the other's file. They share the same migration directory
+# (db/migrations 001-024), so each boots a structurally identical schema.
+#
+# GROWTH_ENABLE_PUBLISH defaults to false: the execution GitHub publisher stays
+# offline until it is explicitly set true AND GA_GITHUB_MODE=online.
 #
 #   docker compose up -d --build
 #
-# Postgres path: GROWTH_DB_DRIVER=postgres + DATABASE_URL. The postgres service
-# below is opt-in (`--profile postgres`); when using it, point DATABASE_URL at
-# postgres:5432 and keep the app's GROWTH_DB_DRIVER=postgres.
+# Postgres path is opt-in (`--profile postgres`) for either plane; see the
+# postgres service notes below.
+x-logging: &default-logging
+  driver: json-file
+  options: {max-size: "10m", max-file: "3"}
+
 services:
   growth-os:
     build:
@@ -38,16 +47,137 @@ services:
       - "127.0.0.1:8788:8788"
     networks: [default, tier0-net]
     restart: unless-stopped
-    logging:
-      driver: json-file
-      options:
-        max-size: "10m"
-        max-file: "3"
+    logging: *default-logging
 
-  # Daily SQLite snapshot sidecar. Mounts the data volume read-only and writes
-  # VACUUM INTO snapshots to the `backups` volume; see docs/backup-restore.md.
-  # A failed snapshot exits non-zero so `docker compose ps` cannot report a
-  # healthy container while backups have silently stopped.
+  # Orchestration plane serve: reuses the growth-os image with a different
+  # entrypoint (dist/execution/serve.js). Serves /healthz and the two inbound
+  # webhooks; batches run in execution-batch.
+  execution:
+    image: growth-os:${GROWTH_OS_IMAGE_TAG:-latest}
+    env_file:
+      - {path: .env, required: false}
+    environment:
+      GA_HOST: 0.0.0.0
+      GA_PORT: 8790
+      GA_DB_DRIVER: ${GA_DB_DRIVER:-sqlite}
+      GA_SQLITE_PATH: /data/growth-agent.db
+      DATABASE_URL: postgres://${POSTGRES_USER:-growth}:${POSTGRES_PASSWORD}@postgres:5432/${GA_POSTGRES_DB:-growth_agent}
+      GA_GSC_TOKEN_DIR: /data/gsc-tokens
+      GA_REPORT_DIR: /data/reports
+      GA_ZEUS_URL: http://zeus:8787
+      GA_ZEUS_CALLBACK_URL: http://execution:8790/webhooks/zeus
+      GA_ZEUS_MODE: online
+      GA_ZEUS_TOKEN: ${ZEUS_INTERNAL_TOKEN}
+      GA_ZEUS_WEBHOOK_SECRET: ${GA_ZEUS_WEBHOOK_SECRET}
+      # Top-level publish gate: keep PR writes fail-closed by default.
+      GROWTH_ENABLE_PUBLISH: ${GROWTH_ENABLE_PUBLISH:-false}
+    command: ["node", "--experimental-sqlite", "dist/execution/serve.js"]
+    volumes:
+      - agent_data:/data
+      - gsc_tokens:/data/gsc-tokens
+      - reports:/data/reports
+    ports:
+      - "127.0.0.1:8790:8790"
+    depends_on:
+      zeus: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8790/healthz').then(r=>{if(r.status!==200)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    restart: unless-stopped
+    logging: *default-logging
+
+  # One-shot fixes named-volume ownership for the non-root runner before the
+  # batch sidecar starts writing the run ledger (same issue growth-agent hit).
+  execution-reports-init:
+    image: growth-os:${GROWTH_OS_IMAGE_TAG:-latest}
+    user: "0:0"
+    command: ["sh", "-c", "chown -R 1000:1000 /data/reports"]
+    volumes:
+      - reports:/data/reports
+    restart: "no"
+    logging: *default-logging
+
+  # Scheduler sidecar: runs daily / production / verify / health on a sleep
+  # loop (the image has no cron daemon). Keeps the same same-day idempotency
+  # and continuity healthcheck as the pre-merge growth-agent stack.
+  execution-batch:
+    image: growth-os:${GROWTH_OS_IMAGE_TAG:-latest}
+    env_file:
+      - {path: .env, required: false}
+    environment:
+      GA_DB_DRIVER: ${GA_DB_DRIVER:-sqlite}
+      GA_SQLITE_PATH: /data/growth-agent.db
+      DATABASE_URL: postgres://${POSTGRES_USER:-growth}:${POSTGRES_PASSWORD}@postgres:5432/${GA_POSTGRES_DB:-growth_agent}
+      GA_GSC_TOKEN_DIR: /data/gsc-tokens
+      GA_REPORT_DIR: /data/reports
+      GA_DRAFT_INBOX_DIR: /data/drafts
+      GA_ZEUS_URL: http://zeus:8787
+      GA_ZEUS_MODE: online
+      GA_ZEUS_TOKEN: ${ZEUS_INTERNAL_TOKEN}
+      GA_ALERT_WEBHOOK_URL: ${GA_ALERT_WEBHOOK_URL:-}
+      GA_ALERT_WEBHOOK_TOKEN: ${GA_ALERT_WEBHOOK_TOKEN:-}
+      GA_ALERT_WEBHOOK_FORMAT: ${GA_ALERT_WEBHOOK_FORMAT:-generic}
+      GA_ALERT_COOLDOWN_MINUTES: ${GA_ALERT_COOLDOWN_MINUTES:-360}
+      BATCH_SITE: ${BATCH_SITE:-bayjf.com}
+      BATCH_INTERVAL_SECONDS: ${BATCH_INTERVAL_SECONDS:-3600}
+      BATCH_DAILY_HOUR_UTC: ${BATCH_DAILY_HOUR_UTC:-6}
+      GROWTH_ENABLE_PUBLISH: ${GROWTH_ENABLE_PUBLISH:-false}
+    volumes:
+      - agent_data:/data
+      - gsc_tokens:/data/gsc-tokens
+      - reports:/data/reports
+      - ./deploy/batch-scheduler.sh:/scripts/batch-scheduler.sh:ro
+      # Overrides the config/sites baked into the image, so adding a site does
+      # not require a rebuild.
+      - ./config/sites:/app/config/sites:ro
+    entrypoint: ["/bin/sh", "/scripts/batch-scheduler.sh"]
+    healthcheck:
+      test: ["CMD-SHELL", "node --experimental-sqlite dist/execution/cli/batch.js health --site \"$$BATCH_SITE\""]
+      interval: 30m
+      timeout: 10s
+      retries: 2
+      start_period: 5m
+    depends_on:
+      zeus: {condition: service_healthy}
+      execution-reports-init: {condition: service_completed_successfully}
+    restart: unless-stopped
+    logging: *default-logging
+
+  # Decision kernel: build from the sibling repository (no image published).
+  # The outbound DNS guard refuses private targets by default, so the
+  # compose-internal host must be allowlisted or every delivery is dropped.
+  zeus:
+    build: {context: ../zeus}
+    image: zeus:local
+    environment:
+      ZEUS_HOST: 0.0.0.0
+      ZEUS_PORT: 8787
+      ZEUS_INTERNAL_TOKEN: ${ZEUS_INTERNAL_TOKEN}
+      ZEUS_OUTBOUND_ALLOW_HOSTS: execution
+      ZEUS_DECISION_WEBHOOK_URL: http://execution:8790/webhooks/zeus
+      ZEUS_DECISION_WEBHOOK_SECRET: ${GA_ZEUS_WEBHOOK_SECRET}
+      ZEUS_RSK_KEY_FILE: /data/rsk.key
+      ZEUS_RSK_KEY_ID: ${ZEUS_RSK_KEY_ID:-local-rsk}
+      ZEUS_STATE_FILE: /data/kernel-state.json
+      ZEUS_DB_FILE: /data/zeus.db
+    volumes:
+      - zeusdata:/data
+    expose: ["8787"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8787/healthz').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    restart: unless-stopped
+    logging: *default-logging
+
+  # Daily SQLite snapshot sidecar for the growth-os plane. Mounts the data
+  # volume read-only and writes VACUUM INTO snapshots to the `backups` volume;
+  # see docs/backup-restore.md.
   db-backup:
     image: node:22-slim
     environment:
@@ -64,11 +194,7 @@ services:
     depends_on:
       growth-os: {condition: service_healthy}
     restart: unless-stopped
-    logging:
-      driver: json-file
-      options:
-        max-size: "10m"
-        max-file: "3"
+    logging: *default-logging
 
   # Optional Postgres deployment path (repo supports both dialects). Not started
   # by default: docker compose --profile postgres up -d --build
@@ -91,15 +217,15 @@ services:
       timeout: 3s
       retries: 10
     restart: unless-stopped
-    logging:
-      driver: json-file
-      options:
-        max-size: "10m"
-        max-file: "3"
+    logging: *default-logging
 
 volumes:
   growth-os-data:
   growth-os-pgdata:
+  agent_data:
+  gsc_tokens:
+  reports:
+  zeusdata:
   backups:
 
 networks:

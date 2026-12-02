@@ -6,7 +6,7 @@ import { isEmailLocale } from '../mail/templates.js';
 import { verifyUnsubscribeToken } from '../mail/unsubscribe-token.js';
 import { growthOnError } from './on-error.js';
 import { readJsonBody } from './read-json.js';
-import { sendPage } from './pagination.js';
+import { sendPageFromQuery } from './pagination.js';
 import { secureEqual } from '../util/hash.js';
 
 export interface OutreachAppDeps {
@@ -158,14 +158,14 @@ export function createOutreachApp(deps: OutreachAppDeps): Hono {
     return c.json(result, 201);
   });
 
-  app.get('/api/v1/outreach/campaigns', async (c) => sendPage(c, await deps.service.listCampaigns()));
+  app.get('/api/v1/outreach/campaigns', async (c) => sendPageFromQuery(c, (page) => deps.service.listCampaigns(page)));
 
   app.get('/api/v1/outreach/campaigns/:id', async (c) =>
     c.json(await deps.service.getCampaign(c.req.param('id'))),
   );
 
   app.get('/api/v1/outreach/campaigns/:id/drafts', async (c) =>
-    sendPage(c, await deps.service.listDrafts(c.req.param('id'))),
+    sendPageFromQuery(c, (page) => deps.service.listDrafts(c.req.param('id'), page)),
   );
 
   // draft lifecycle (zeus-gated)
@@ -182,7 +182,7 @@ export function createOutreachApp(deps: OutreachAppDeps): Hono {
   );
 
   app.get('/api/v1/outreach/drafts/:id/events', async (c) =>
-    sendPage(c, await deps.service.listEvents(c.req.param('id'))),
+    sendPageFromQuery(c, (page) => deps.service.listEvents(c.req.param('id'), page)),
   );
 
   // receipts (T-G3-05)
@@ -194,7 +194,7 @@ export function createOutreachApp(deps: OutreachAppDeps): Hono {
     return c.json({ ok: true });
   });
 
-  app.get('/api/v1/outreach/suppressed', async (c) => sendPage(c, await deps.service.listSuppressed()));
+  app.get('/api/v1/outreach/suppressed', async (c) => sendPageFromQuery(c, (page) => deps.service.listSuppressed(page)));
 
   // Signed receipt callbacks (Tier0 review 2026-10-30 P1, moved 2026-11-02
   // review P1-1): ESP webhooks cannot send a Bearer token, so these routes

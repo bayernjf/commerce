@@ -1,4 +1,5 @@
 import type { StorageDriver } from '../storage/driver.js';
+import { pageClause, type PageQuery } from '../util/page.js';
 import { newId } from '../util/hash.js';
 import type {
   Insight,
@@ -114,9 +115,11 @@ export class ResearchRepository {
     return row ? this.mapTopic(row) : undefined;
   }
 
-  async listTopics(): Promise<ResearchTopic[]> {
+  async listTopics(page?: PageQuery): Promise<ResearchTopic[]> {
+    const p = pageClause(page);
     const rows = await this.driver.all<TopicRow>(
-      'SELECT * FROM research_topics ORDER BY created_at DESC',
+      `SELECT * FROM research_topics ORDER BY created_at DESC${p.sql}`,
+      p.params,
     );
     return rows.map((r) => this.mapTopic(r));
   }
@@ -181,10 +184,11 @@ export class ResearchRepository {
     }
   }
 
-  async listSignals(topicId: string): Promise<Signal[]> {
+  async listSignals(topicId: string, page?: PageQuery): Promise<Signal[]> {
+    const p = pageClause(page);
     const rows = await this.driver.all<SignalRow>(
-      'SELECT * FROM signals WHERE topic_id = ? ORDER BY score DESC, created_at ASC',
-      [topicId],
+      `SELECT * FROM signals WHERE topic_id = ? ORDER BY score DESC, created_at ASC${p.sql}`,
+      [topicId, ...p.params],
     );
     return rows.map((r) => this.mapSignal(r));
   }
@@ -231,7 +235,7 @@ export class ResearchRepository {
     }
   }
 
-  async listInsights(topicId?: string, status?: InsightStatus): Promise<Insight[]> {
+  async listInsights(topicId?: string, status?: InsightStatus, page?: PageQuery): Promise<Insight[]> {
     const where: string[] = [];
     const params: unknown[] = [];
     if (topicId) {
@@ -243,9 +247,10 @@ export class ResearchRepository {
       params.push(status);
     }
     const clause = where.length > 0 ? ` WHERE ${where.join(' AND ')}` : '';
+    const p = pageClause(page);
     const rows = await this.driver.all<InsightRow>(
-      `SELECT * FROM insights${clause} ORDER BY created_at ASC`,
-      params,
+      `SELECT * FROM insights${clause} ORDER BY created_at ASC${p.sql}`,
+      [...params, ...p.params],
     );
     return rows.map((r) => this.mapInsight(r));
   }
@@ -306,10 +311,11 @@ export class ResearchRepository {
     );
   }
 
-  async listReports(topicId: string): Promise<ResearchReport[]> {
+  async listReports(topicId: string, page?: PageQuery): Promise<ResearchReport[]> {
+    const p = pageClause(page);
     const rows = await this.driver.all<ReportRow>(
-      'SELECT * FROM research_reports WHERE topic_id = ? ORDER BY version DESC',
-      [topicId],
+      `SELECT * FROM research_reports WHERE topic_id = ? ORDER BY version DESC${p.sql}`,
+      [topicId, ...p.params],
     );
     return Promise.all(rows.map((r) => this.mapReport(r)));
   }

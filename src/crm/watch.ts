@@ -3,20 +3,21 @@
 // back to the human on limit breach.
 
 import type { LeadFollowup } from './types.js';
+import type { PageQuery } from '../util/page.js';
 
 export interface WatchPort {
   /** Followups that are due (due_at <= now) and not yet done. */
-  listDue(now: string): Promise<LeadFollowup[]>;
+  listDue(now: string, page?: PageQuery): Promise<LeadFollowup[]>;
 }
 
 export class LocalWatch implements WatchPort {
   constructor(
     private readonly repo: {
-      listDueFollowups(now: string): Promise<LeadFollowup[]>;
+      listDueFollowups(now: string, page?: PageQuery): Promise<LeadFollowup[]>;
     },
   ) {}
 
-  listDue(now: string): Promise<LeadFollowup[]> {
-    return this.repo.listDueFollowups(now);
+  listDue(now: string, page?: PageQuery): Promise<LeadFollowup[]> {
+    return this.repo.listDueFollowups(now, page);
   }
 }

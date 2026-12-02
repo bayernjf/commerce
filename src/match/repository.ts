@@ -1,6 +1,7 @@
 // growth-os G5 matching persistence (dialect-agnostic; JSON serialized at the edge).
 
 import type { StorageDriver } from '../storage/driver.js';
+import { pageClause, type PageQuery } from '../util/page.js';
 import { newId } from '../util/hash.js';
 import type {
   BuyerDemand,
@@ -117,8 +118,9 @@ export class MatchRepository {
     return row ? this.mapBuyerDemand(row) : undefined;
   }
 
-  async listBuyerDemands(): Promise<BuyerDemand[]> {
-    const rows = await this.driver.all<BuyerDemandRow>('SELECT * FROM buyer_demands ORDER BY created_at DESC');
+  async listBuyerDemands(page?: PageQuery): Promise<BuyerDemand[]> {
+    const p = pageClause(page);
+    const rows = await this.driver.all<BuyerDemandRow>(`SELECT * FROM buyer_demands ORDER BY created_at DESC${p.sql}`, p.params);
     return rows.map((r) => this.mapBuyerDemand(r));
   }
 
@@ -193,8 +195,9 @@ export class MatchRepository {
     return row ? this.mapSupplierOffer(row) : undefined;
   }
 
-  async listSupplierOffers(): Promise<SupplierOffer[]> {
-    const rows = await this.driver.all<SupplierOfferRow>('SELECT * FROM supplier_offers ORDER BY created_at DESC');
+  async listSupplierOffers(page?: PageQuery): Promise<SupplierOffer[]> {
+    const p = pageClause(page);
+    const rows = await this.driver.all<SupplierOfferRow>(`SELECT * FROM supplier_offers ORDER BY created_at DESC${p.sql}`, p.params);
     return rows.map((r) => this.mapSupplierOffer(r));
   }
 
@@ -259,8 +262,9 @@ export class MatchRepository {
     return row ? this.mapMatch(row) : undefined;
   }
 
-  async listMatches(): Promise<Match[]> {
-    const rows = await this.driver.all<MatchRow>('SELECT * FROM matches ORDER BY score DESC, created_at ASC');
+  async listMatches(page?: PageQuery): Promise<Match[]> {
+    const p = pageClause(page);
+    const rows = await this.driver.all<MatchRow>(`SELECT * FROM matches ORDER BY score DESC, created_at ASC${p.sql}`, p.params);
     return rows.map((r) => this.mapMatch(r));
   }
 
