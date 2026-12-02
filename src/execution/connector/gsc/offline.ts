@@ -43,8 +43,8 @@ interface GscFixture {
 }
 
 const here = dirname(fileURLToPath(import.meta.url));
-// src/connector/gsc/offline.(js|ts) -> repo root is three levels up.
-const repoRoot = process.env.GA_REPO_ROOT ?? join(here, '..', '..', '..');
+// src/execution/connector/gsc/offline.(js|ts) -> repo root is four levels up.
+const repoRoot = process.env.GA_REPO_ROOT ?? join(here, '..', '..', '..', '..');
 const DEFAULT_FIXTURE_PATH = join(repoRoot, 'tests', 'fixtures', 'gsc-fixture.json');
 
 /**

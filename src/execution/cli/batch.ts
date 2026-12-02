@@ -98,8 +98,8 @@ const USAGE = `usage: batch <${COMMANDS.join('|')}> [--site <siteId>] [--day YYY
 `;
 
 const here = dirname(fileURLToPath(import.meta.url));
-// dist/cli/batch.js -> repo root is two levels up (see storage/migrate.ts).
-const defaultRepoRoot = join(here, '..', '..');
+// dist/execution/cli/batch.js -> repo root is three levels up.
+const defaultRepoRoot = join(here, '..', '..', '..');
 
 function flag(argv: readonly string[], name: string): string | undefined {
   const index = argv.indexOf(name);

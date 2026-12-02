@@ -29,8 +29,8 @@ interface SerpFixture {
 }
 
 const here = dirname(fileURLToPath(import.meta.url));
-// src/connector/serp/offline.(js|ts) -> repo root is three levels up.
-const repoRoot = process.env.GA_REPO_ROOT ?? join(here, '..', '..', '..');
+// src/execution/connector/serp/offline.(js|ts) -> repo root is four levels up.
+const repoRoot = process.env.GA_REPO_ROOT ?? join(here, '..', '..', '..', '..');
 const DEFAULT_FIXTURE_PATH = join(repoRoot, 'tests', 'fixtures', 'serp-fixture.json');
 
 function loadFixture(path: string): SerpFixture {

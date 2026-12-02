@@ -4,9 +4,9 @@ import { fileURLToPath } from 'node:url';
 import type { StorageDriver } from './driver.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
-// dist/storage/migrate.js → repo root is two levels up. GA_REPO_ROOT (read
-// lazily per call so tests can point it at a fixture tree) overrides it.
-const defaultRepoRoot = join(here, '..', '..');
+// dist/execution/storage/migrate.js → repo root is three levels up. GA_REPO_ROOT
+// (read lazily per call so tests can point it at a fixture tree) overrides it.
+const defaultRepoRoot = join(here, '..', '..', '..');
 const migrationDir = (dialect: string): string =>
   join(process.env.GA_REPO_ROOT ?? defaultRepoRoot, 'db', 'migrations', dialect);
 
