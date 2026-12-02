@@ -23,6 +23,8 @@
     "review": "node dist/cli/review.js",
     "start:exec": "node --experimental-sqlite dist/execution/serve.js",
     "batch": "node --experimental-sqlite dist/execution/cli/batch.js",
+    "check:site-urls": "node scripts/check-site-urls.mjs",
+    "smoke:offline": "sh scripts/dogfood-smoke.sh",
     "gsc:auth": "node dist/execution/cli/gsc-auth.js",
     "smoke": "npm run build && node --experimental-sqlite scripts/smoke.mjs"
   },

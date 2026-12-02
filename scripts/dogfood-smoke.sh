@@ -28,7 +28,7 @@ GA_SQLITE_PATH="$TMPD/ga.db" \
 GA_REPORT_DIR="$TMPD/reports" \
 GA_GSC_TOKEN_DIR="$TMPD/tokens" \
 GA_PORT="$PORT" \
-  node --experimental-sqlite dist/serve.js >"$TMPD/serve.log" 2>&1 &
+  node --experimental-sqlite dist/execution/serve.js >"$TMPD/serve.log" 2>&1 &
 SRV_PID=$!
 
 ready=""

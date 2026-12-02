@@ -22,26 +22,26 @@ import { mkdtempSync, mkdirSync, rmSync, readFileSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { SqliteDriver } from '../../dist/storage/sqlite/sqlite-driver.js';
-import { migrateUp } from '../../dist/storage/migrate.js';
-import { GrowthTaskRepository } from '../../dist/task/repository.js';
-import { GscSnapshotRepository } from '../../dist/connector/gsc/snapshot-repository.js';
-import { ApiCallRepository } from '../../dist/cost/api-call-repository.js';
-import { Pricing } from '../../dist/cost/pricing.js';
-import { CostRecorder } from '../../dist/cost/recorder.js';
-import { OfflineZeusClient } from '../../dist/connector/zeus/offline.js';
-import { DailyScriptRunner } from '../../dist/scheduler/daily.js';
-import { runProductionSweep } from '../../dist/scheduler/production-sweep.js';
-import { createDraftProvider } from '../../dist/draft/registry.js';
-import { createSitePublisher } from '../../dist/publisher/github/registry.js';
-import { branchForTask } from '../../dist/publisher/github/http.js';
-import { createZeusWebhookApp } from '../../dist/api/webhooks/zeus.js';
-import { signZeusBody } from '../../dist/connector/zeus/inbound.js';
+import { SqliteDriver } from '../../dist/execution/storage/sqlite/sqlite-driver.js';
+import { migrateUp } from '../../dist/execution/storage/migrate.js';
+import { GrowthTaskRepository } from '../../dist/execution/task/repository.js';
+import { GscSnapshotRepository } from '../../dist/execution/connector/gsc/snapshot-repository.js';
+import { ApiCallRepository } from '../../dist/execution/cost/api-call-repository.js';
+import { Pricing } from '../../dist/execution/cost/pricing.js';
+import { CostRecorder } from '../../dist/execution/cost/recorder.js';
+import { OfflineZeusClient } from '../../dist/execution/connector/zeus/offline.js';
+import { DailyScriptRunner } from '../../dist/execution/scheduler/daily.js';
+import { runProductionSweep } from '../../dist/execution/scheduler/production-sweep.js';
+import { createDraftProvider } from '../../dist/execution/draft/registry.js';
+import { createSitePublisher } from '../../dist/execution/publisher/github/registry.js';
+import { branchForTask } from '../../dist/execution/publisher/github/http.js';
+import { createZeusWebhookApp } from '../../dist/execution/api/webhooks/zeus.js';
+import { signZeusBody } from '../../dist/execution/connector/zeus/inbound.js';
 import {
   WebhookDeliveryRepository,
   ChannelFailureRepository,
-} from '../../dist/connector/zeus/webhook-repository.js';
-import { validateSiteConfig } from '../../dist/config/sites.js';
+} from '../../dist/execution/connector/zeus/webhook-repository.js';
+import { validateSiteConfig } from '../../dist/execution/config/sites.js';
 
 const keep = process.argv.includes('--keep');
 const token = process.env.GA_GITHUB_TOKEN;

@@ -12,31 +12,31 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createHmac } from 'node:crypto';
 
-import { SqliteDriver } from '../../dist/storage/sqlite/sqlite-driver.js';
-import { migrateUp } from '../../dist/storage/migrate.js';
-import { GrowthTaskRepository } from '../../dist/task/repository.js';
-import { GscSnapshotRepository } from '../../dist/connector/gsc/snapshot-repository.js';
-import { ApiCallRepository } from '../../dist/cost/api-call-repository.js';
-import { Pricing } from '../../dist/cost/pricing.js';
-import { CostRecorder } from '../../dist/cost/recorder.js';
-import { OfflineZeusClient } from '../../dist/connector/zeus/offline.js';
-import { FakeSitePublisher } from '../../dist/publisher/fake.js';
-import { MockLoomClient } from '../../dist/connector/loom/mock.js';
-import { DailyScriptRunner } from '../../dist/scheduler/daily.js';
-import { runProductionBatch } from '../../dist/scheduler/production.js';
-import { runVerificationBatch } from '../../dist/scheduler/verification.js';
-import { buildWeeklyReport, writeWeeklyReport } from '../../dist/report/weekly.js';
-import { buildDogfoodPacket, writeDogfoodPacket } from '../../dist/report/dogfood-packet.js';
-import { createZeusWebhookApp } from '../../dist/api/webhooks/zeus.js';
-import { signZeusBody } from '../../dist/connector/zeus/inbound.js';
-import { createGithubWebhookApp } from '../../dist/api/webhooks/github.js';
-import { signGithubBody } from '../../dist/publisher/github/inbound.js';
+import { SqliteDriver } from '../../dist/execution/storage/sqlite/sqlite-driver.js';
+import { migrateUp } from '../../dist/execution/storage/migrate.js';
+import { GrowthTaskRepository } from '../../dist/execution/task/repository.js';
+import { GscSnapshotRepository } from '../../dist/execution/connector/gsc/snapshot-repository.js';
+import { ApiCallRepository } from '../../dist/execution/cost/api-call-repository.js';
+import { Pricing } from '../../dist/execution/cost/pricing.js';
+import { CostRecorder } from '../../dist/execution/cost/recorder.js';
+import { OfflineZeusClient } from '../../dist/execution/connector/zeus/offline.js';
+import { FakeSitePublisher } from '../../dist/execution/publisher/fake.js';
+import { MockLoomClient } from '../../dist/execution/connector/loom/mock.js';
+import { DailyScriptRunner } from '../../dist/execution/scheduler/daily.js';
+import { runProductionBatch } from '../../dist/execution/scheduler/production.js';
+import { runVerificationBatch } from '../../dist/execution/scheduler/verification.js';
+import { buildWeeklyReport, writeWeeklyReport } from '../../dist/execution/report/weekly.js';
+import { buildDogfoodPacket, writeDogfoodPacket } from '../../dist/execution/report/dogfood-packet.js';
+import { createZeusWebhookApp } from '../../dist/execution/api/webhooks/zeus.js';
+import { signZeusBody } from '../../dist/execution/connector/zeus/inbound.js';
+import { createGithubWebhookApp } from '../../dist/execution/api/webhooks/github.js';
+import { signGithubBody } from '../../dist/execution/publisher/github/inbound.js';
 import {
   WebhookDeliveryRepository,
   ChannelFailureRepository,
-} from '../../dist/connector/zeus/webhook-repository.js';
-import { GithubWebhookRepository } from '../../dist/publisher/github/webhook-repository.js';
-import { validateSiteConfig } from '../../dist/config/sites.js';
+} from '../../dist/execution/connector/zeus/webhook-repository.js';
+import { GithubWebhookRepository } from '../../dist/execution/publisher/github/webhook-repository.js';
+import { validateSiteConfig } from '../../dist/execution/config/sites.js';
 
 const failures_ = [];
 function check(name, cond, detail = '') {
