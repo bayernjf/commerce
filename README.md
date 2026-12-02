@@ -4,6 +4,10 @@ Operations personal agent for growth: **market research, demand discovery,
 prospecting, CRM and outreach**. It is an L3 business system in the Tier0
 portfolio, sibling to `commerce-os`, orchestrated by the `zeus` kernel.
 
+The repo hosts two planes: the **research plane** (G1 read-only loop) and the
+**execution plane** (absorbed from `growth-agent` on 2026-12-03, at
+`src/execution/`). See "Execution plane" below.
+
 ## Scope by milestone
 
 | Milestone | Scope | Status |
@@ -61,6 +65,41 @@ curl -X POST localhost:8788/api/v1/research/run \
   -d '{"topicId":"<topic_id>"}'
 ```
 
+## Execution plane (absorbed growth-agent)
+
+On 2026-12-03 the `growth-agent` execution side was merged into this repo as a
+self-contained sub-namespace `src/execution/` (single migration chain, single
+compose). It owns the execution half of the growth loop:
+
+```
+GSC/SERP candidates ──▶ zeus D2 human review ──▶ draft + QA gates
+                                  ──▶ open a PR (never merge) ──▶ next-day GSC verify
+                                                                  ──▶ weekly operating report
+```
+
+- **Serve**: `npm run start:exec` → `http://127.0.0.1:8790`; answers `healthz`,
+  `metrics`, and the inbound `zeus` / `github` webhooks plus startup self-checks.
+- **Batch CLI**: `npm run batch -- <command>` with
+  `daily | production | verify | report | packet | demo | health | history | check-config`.
+- **GSC auth**: `npm run gsc:auth` (one-time Google Search Console OAuth).
+- **Config prefix**: `GA_*` (`GA_PORT` defaults to 8790, `GA_SQLITE_PATH` to
+  `./data/growth-agent.db`). Site definitions live in `config/sites/*.json`.
+
+### Publish gate (fail-closed)
+
+The execution publisher never opens a PR unless **both**
+`GROWTH_ENABLE_PUBLISH=true` **and** `GA_GITHUB_MODE=online`. The default is
+`false`, so the plane is read-only / offline by default.
+
+### Database
+
+The execution plane keeps its own sqlite file (`growth-agent.db`) to avoid
+`SQLITE_BUSY` with the research plane, but shares the paired migration chain
+`db/migrations/{sqlite,postgres}/` 001–024. Migrations 016–024 are the nine
+execution tables (`growth_tasks`, `zeus_webhook`, `gsc_snapshot`,
+`github_webhook`, `verify_checks`, `github_ledger_repeatable`, `task_context`,
+`webhook_nonces`, `sentiment_snapshot`).
+
 ## Deploy (self-hosted)
 
 The image follows the sibling Tier 0 shape (growth-agent / model-hub): multi-stage
@@ -75,8 +114,9 @@ docker build \
   --build-context modelkit=../model-hub/packages/model-kit \
   -t growth-os:local .
 
-# or let compose wire the contexts + env
-GROWTH_API_TOKEN=... docker compose up -d --build   # 127.0.0.1:8788
+# or let compose wire the contexts + env (services: growth-os 8788,
+# execution 8790, execution-batch, zeus 8787, db-backup, postgres opt-in)
+GROWTH_API_TOKEN=... docker compose up -d --build
 ```
 
 There is no automatic CD pipeline: publishing the image and deploying it still
@@ -185,9 +225,11 @@ src/
     provider/          SearchProvider port + offline/online/registry
   api/                 Hono HTTP routes
   storage/             driver port + sqlite/postgres (dialect boundary)
+  execution/           absorbed growth-agent execution plane (serve + batch CLI + connectors + publisher)
+config/sites/          execution site definitions (bayjf-com, job-agent-landing, zeus-landing)
 recordings/search/     deterministic offline fixtures
-db/migrations/         sqlite + postgres paired migrations
-tests/                 unit + contract + HTTP tests
+db/migrations/         sqlite + postgres paired migrations (001-024; 016-024 = execution)
+tests/                 unit + contract + HTTP tests (execution tests under tests/execution/)
 ```
 
 See `handoff.md` for live status and `../bayjf/docs/tier0/` for the product

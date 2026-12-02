@@ -23,6 +23,12 @@
 - 打分为确定性纯函数（0–100，分项可解释）；洞察默认 `pending_review`，人确认后才入库。
 - 外发（邮件）在 G3 才引入，且经 zeus 分级（默认 D2 人审）；G1 不依赖 zeus-client。
 
+## 定位（execution 平面，2026-12-03 自 growth-agent 并入）
+
+- `src/execution/` 是增长执行侧（GSC/SERP 采集 → zeus D2 人审 → draft + QA → 开 PR，永不 merge → 次日 GSC 复检 → 周报），与 research 平面共用本仓、共享迁移链 001–024。
+- 配置前缀 `GA_*`（`GA_PORT` 默认 8790、`GA_SQLITE_PATH` 默认 `./data/growth-agent.db`），与 `GROWTH_*` 前缀隔离。
+- 执行平面用独立 sqlite（growth-agent.db），避免与 research 平面 SQLITE_BUSY。
+
 ## 工程纪律
 
 - Node ≥ 22，ESM（`type: module`），import 路径必须带 `.js` 后缀。
@@ -31,6 +37,8 @@
 - 应用生成 TEXT id；时间统一 ISO-8601 TEXT；JSON 在 sqlite 用 TEXT、postgres 用 JSONB，序列化/解析只在 repository 边界。
 - 所有密钥（搜索/邮件）只经 env 或 credentialRef，禁止入 git、入文档、入业务库。
 - 离线报告必须带"离线演示数据"水印，禁止把 fixtures 冒充真实市场结论。
+- execution 平面方言差异只能在 `src/execution/storage/`；迁移已并入 016–024，新增 execution 表续接编号并跑 `check:migrations`。
+- execution publisher 默认 fail-closed：仅 `GROWTH_ENABLE_PUBLISH=true` 且 `GA_GITHUB_MODE=online` 才真实开 PR，缺任一开关必须保持只读/offline。
 
 ## 验证门（交付前全绿）
 
