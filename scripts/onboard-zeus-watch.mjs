@@ -6,7 +6,9 @@
 //   ZEUS_URL            zeus base url (e.g. http://127.0.0.1:8400)
 //   ZEUS_TOKEN          zeus bearer token
 //   GROWTH_MCP_URL      growth-os mcp endpoint (e.g. http://127.0.0.1:8788/mcp)
-//   GROWTH_MCP_TOKEN    growth-os mcp bearer token (required: /mcp is fail-closed)
+//   GROWTH_MCP_TOKEN    growth-os mcp bearer token (legacy; /mcp is fail-closed)
+//   MODEL_HUB_URL       model-hub base url (service-identity mode, replaces GROWTH_MCP_TOKEN)
+//   MODEL_HUB_TOKEN     growth-os project token (service-identity mode)
 //   WATCH_DATA_DOMAIN   (optional) personal|enterprise, default 'personal'
 //   WATCH_SKILL         (optional) skill for the reminder intent, default 'review'
 //   WATCH_SUBJECT       (optional) intent subject
@@ -18,6 +20,8 @@ const zeusUrl = process.env.ZEUS_URL;
 const zeusToken = process.env.ZEUS_TOKEN;
 const mcpUrl = process.env.GROWTH_MCP_URL;
 const mcpToken = process.env.GROWTH_MCP_TOKEN;
+const modelHubUrl = process.env.MODEL_HUB_URL;
+const modelHubToken = process.env.MODEL_HUB_TOKEN;
 const dataDomain = process.env.WATCH_DATA_DOMAIN ?? 'personal';
 const skill = process.env.WATCH_SKILL ?? 'review';
 const subject = process.env.WATCH_SUBJECT ?? 'CRM 回访提醒：有到期跟进';
@@ -25,8 +29,8 @@ const intervalSeconds = positiveInt('WATCH_INTERVAL_S', 60);
 const fires = positiveInt('WATCH_FIRES', 100);
 const expiresDays = positiveInt('WATCH_EXPIRES_DAYS', 30);
 
-if (!zeusUrl || !zeusToken || !mcpUrl || !mcpToken) {
-  console.error('ZEUS_URL, ZEUS_TOKEN, GROWTH_MCP_URL and GROWTH_MCP_TOKEN are required');
+if (!zeusUrl || !zeusToken || !mcpUrl || (!mcpToken && !(modelHubUrl && modelHubToken))) {
+  console.error('ZEUS_URL, ZEUS_TOKEN, GROWTH_MCP_URL and (GROWTH_MCP_TOKEN or MODEL_HUB_URL+MODEL_HUB_TOKEN) are required');
   process.exit(1);
 }
 if (dataDomain !== 'personal' && dataDomain !== 'enterprise') {
@@ -77,7 +81,9 @@ const connector = {
   name: 'Growth OS',
   endpoint: mcpUrl,
   permissions: ['mcp:crm.listDueFollowups'],
-  token: mcpToken,
+  ...(modelHubUrl && modelHubToken
+    ? { credential: { hubUrl: modelHubUrl, projectToken: modelHubToken } }
+    : { token: mcpToken }),
 };
 
 // 1. declare (idempotent)

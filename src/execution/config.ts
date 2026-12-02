@@ -11,6 +11,9 @@ export interface AppConfig {
   zeusMode: 'off' | 'online';
   zeusUrl?: string | undefined;
   zeusToken?: string | undefined;
+  /** model-hub project token + URL for pulling a service-identity credential. */
+  modelHubUrl?: string | undefined;
+  modelHubToken?: string | undefined;
   /** Public URL zeus POSTs lifecycle events to (self-check re-subscription). */
   zeusCallbackUrl?: string | undefined;
   /** Shared secret (>=16 chars) zeus HMAC-signs outbound events with. */
@@ -124,6 +127,8 @@ export function loadConfig(): AppConfig {
     zeusMode,
     zeusUrl: process.env.GA_ZEUS_URL || undefined,
     zeusToken: process.env.GA_ZEUS_TOKEN || undefined,
+    modelHubUrl: process.env.MODEL_HUB_URL || undefined,
+    modelHubToken: process.env.MODEL_HUB_TOKEN || undefined,
     zeusCallbackUrl: process.env.GA_ZEUS_CALLBACK_URL || undefined,
     zeusWebhookSecret: process.env.GA_ZEUS_WEBHOOK_SECRET || undefined,
     // v2 webhook freshness window; invalid values fall back to the 300s default.

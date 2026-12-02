@@ -7,6 +7,7 @@
 // mapUpstreamError — nothing is collapsed into a generic unavailable error.
 
 import { GrowthAgentError, GrowthAgentErrors } from '../../errors.js';
+import type { ServiceCredentialProvider } from '../../../auth/service-credential-provider.js';
 import {
   buildDecisionRequest,
   mapUpstreamError,
@@ -21,7 +22,9 @@ import {
 
 export interface OnlineZeusClientDeps {
   baseUrl: string;
-  token: string;
+  token?: string;
+  /** Rotating service-identity credential; preferred over the static token. */
+  credentialProvider?: ServiceCredentialProvider;
   fetchImpl?: typeof fetch;
   sleep?: (ms: number) => Promise<void>;
   /** Per-request timeout (default 10s). */
@@ -41,7 +44,8 @@ export class OnlineZeusClient implements ZeusDecisionClient {
   readonly mode = 'online' as const;
 
   private readonly baseUrl: string;
-  private readonly token: string;
+  private readonly staticToken: string | undefined;
+  private readonly provider: ServiceCredentialProvider | undefined;
   private readonly fetchImpl: typeof fetch;
   private readonly sleepImpl: (ms: number) => Promise<void>;
   private readonly timeoutMs: number;
@@ -49,16 +53,23 @@ export class OnlineZeusClient implements ZeusDecisionClient {
   private readonly baseBackoffMs: number;
 
   constructor(deps: OnlineZeusClientDeps) {
-    if (!deps.baseUrl || !deps.token) {
-      throw GrowthAgentErrors.credentialMissing('GA_ZEUS_MODE=online requires GA_ZEUS_URL and GA_ZEUS_TOKEN');
+    if (!deps.baseUrl || (!deps.token && !deps.credentialProvider)) {
+      throw GrowthAgentErrors.credentialMissing('GA_ZEUS_MODE=online requires GA_ZEUS_URL and a zeus credential');
     }
     this.baseUrl = deps.baseUrl.replace(/\/$/, '');
-    this.token = deps.token;
+    this.staticToken = deps.token;
+    this.provider = deps.credentialProvider;
     this.fetchImpl = deps.fetchImpl ?? globalThis.fetch;
     this.sleepImpl = deps.sleep ?? (ms => new Promise<void>(resolve => setTimeout(resolve, ms)));
     this.timeoutMs = deps.timeoutMs ?? 10_000;
     this.maxAttempts = deps.maxAttempts ?? 3;
     this.baseBackoffMs = deps.baseBackoffMs ?? 200;
+  }
+
+  private async token(): Promise<string> {
+    if (this.provider) return this.provider.getToken();
+    if (this.staticToken) return this.staticToken;
+    throw GrowthAgentErrors.credentialMissing('no zeus credential configured');
   }
 
   async submitDecision(input: GrowthDecisionInput): Promise<ZeusDecisionResponse> {
@@ -150,7 +161,7 @@ export class OnlineZeusClient implements ZeusDecisionClient {
   private async request<T>(method: string, path: string, body?: unknown): Promise<T> {
     const url = `${this.baseUrl}${path}`;
     const headers: Record<string, string> = {
-      authorization: `Bearer ${this.token}`,
+      authorization: `Bearer ${await this.token()}`,
       accept: 'application/json',
     };
     if (body !== undefined) headers['content-type'] = 'application/json';
