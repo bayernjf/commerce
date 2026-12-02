@@ -21,6 +21,9 @@ export interface AppConfig {
   zeusMode: 'off' | 'online';
   zeusUrl?: string | undefined;
   zeusToken?: string | undefined;
+  /** model-hub project token + URL for pulling a service-identity credential. */
+  modelHubUrl?: string | undefined;
+  modelHubToken?: string | undefined;
   mailMode: 'off' | 'smtp';
   mailHost?: string | undefined;
   mailPort: number;
@@ -37,6 +40,8 @@ export interface AppConfig {
   /** Quotes at/above this amount (integer cents) require a zeus D2 approval. */
   quoteApprovalThresholdCents: number;
   mcpToken?: string | undefined;
+  /** Symmetric HS256 key for verifying service-identity JWTs minted by model-hub. */
+  serviceIdentityVerifyKey?: string | undefined;
   outreachCallbackSecret?: string | undefined;
   scoring: ScoringConfig;
 }
@@ -65,6 +70,8 @@ export function loadConfig(): AppConfig {
     zeusMode,
     zeusUrl: process.env.GROWTH_ZEUS_URL || undefined,
     zeusToken: process.env.GROWTH_ZEUS_TOKEN || undefined,
+    modelHubUrl: process.env.MODEL_HUB_URL || undefined,
+    modelHubToken: process.env.MODEL_HUB_TOKEN || undefined,
     mailMode,
     mailHost: process.env.GROWTH_MAIL_HOST || undefined,
     mailPort: num('GROWTH_MAIL_PORT', 587),
@@ -78,6 +85,7 @@ export function loadConfig(): AppConfig {
     // Default D2 gate at 5,000.00 (major currency units); override per deploy.
     quoteApprovalThresholdCents: num('GROWTH_QUOTE_APPROVAL_THRESHOLD_CENTS', 500_000),
     mcpToken: process.env.GROWTH_MCP_TOKEN || undefined,
+    serviceIdentityVerifyKey: process.env.SERVICE_IDENTITY_VERIFY_KEY || undefined,
     outreachCallbackSecret: process.env.GROWTH_OUTREACH_CALLBACK_SECRET || undefined,
     scoring: {
       weights: { type: 0.45, source: 0.2, fresh: 0.15, keyword: 0.2 },
