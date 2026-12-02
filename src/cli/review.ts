@@ -208,8 +208,36 @@ export function topicTable(items: TopicView[]): string {
   );
 }
 
-function printPageHint(page: Page<unknown>): void {
-  if (page.nextCursor) console.error(`more rows available: --limit 200 (nextCursor=${page.nextCursor})`);
+export interface AutoPage<T> extends Page<T> {
+  pages: number;
+  truncated: boolean;
+}
+
+/**
+ * Follow nextCursor until the collection ends or the per-invocation cap is hit.
+ * The cap is the smaller of 20 pages and whatever keeps the result near 1000 rows.
+ */
+export async function collectPages<T>(
+  fetchPage: (cursor?: string) => Promise<Page<T>>,
+  limit: number,
+): Promise<AutoPage<T>> {
+  const pageCap = Math.min(20, Math.max(1, Math.ceil(1000 / limit)));
+  const items: T[] = [];
+  let cursor: string | undefined;
+  let pages = 0;
+  let page: Page<T> | undefined;
+  while (pages < pageCap) {
+    page = await fetchPage(cursor);
+    pages += 1;
+    items.push(...page.items);
+    if (!page.nextCursor) {
+      cursor = undefined;
+      break;
+    }
+    cursor = page.nextCursor;
+  }
+  const truncated = cursor !== undefined;
+  return { items, pages, truncated, nextCursor: truncated ? (cursor ?? null) : null };
 }
 
 async function main(argv: string[]): Promise<void> {
@@ -224,20 +252,42 @@ async function main(argv: string[]): Promise<void> {
       status: args.status ?? 'pending_review',
     });
     if (args.topicId) params.set('topicId', args.topicId);
-    const page = await api<Page<InsightView>>(`/api/v1/research/insights?${params}`);
+    const page = await collectPages(
+      (cursor) => {
+        const next = new URLSearchParams(params);
+        if (cursor) next.set('cursor', cursor);
+        return api<Page<InsightView>>(`/api/v1/research/insights?${next}`);
+      },
+      args.limit,
+    );
     if (args.json) console.log(JSON.stringify(page, null, 2));
     else {
       console.log(insightTable(page.items));
-      printPageHint(page);
+      if (page.truncated) {
+        console.error(
+          `stopped after ${page.pages} pages (${page.items.length} rows); narrow the filters or raise --limit (nextCursor=${page.nextCursor})`,
+        );
+      }
     }
     return;
   }
   if (args.command === 'topics') {
-    const page = await api<Page<TopicView>>(`/api/v1/research/topics?limit=${args.limit}`);
+    const page = await collectPages(
+      (cursor) => {
+        const params = new URLSearchParams({ limit: String(args.limit) });
+        if (cursor) params.set('cursor', cursor);
+        return api<Page<TopicView>>(`/api/v1/research/topics?${params}`);
+      },
+      args.limit,
+    );
     if (args.json) console.log(JSON.stringify(page, null, 2));
     else {
       console.log(topicTable(page.items));
-      printPageHint(page);
+      if (page.truncated) {
+        console.error(
+          `stopped after ${page.pages} pages (${page.items.length} rows); narrow the filters or raise --limit (nextCursor=${page.nextCursor})`,
+        );
+      }
     }
     return;
   }

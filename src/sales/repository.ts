@@ -3,6 +3,7 @@
 // transaction (same discipline as CrmRepository.transitionLeadStatus).
 
 import type { StorageDriver, StorageTxn } from '../storage/driver.js';
+import { pageClause, type PageQuery } from '../util/page.js';
 import { newId } from '../util/hash.js';
 import type {
   Contract,
@@ -153,8 +154,9 @@ export class SalesRepository {
     return row ? this.mapQuote(row) : undefined;
   }
 
-  async listQuotes(): Promise<Quote[]> {
-    const rows = await this.driver.all<QuoteRow>('SELECT * FROM quotes ORDER BY created_at DESC');
+  async listQuotes(page?: PageQuery): Promise<Quote[]> {
+    const p = pageClause(page);
+    const rows = await this.driver.all<QuoteRow>(`SELECT * FROM quotes ORDER BY created_at DESC${p.sql}`, p.params);
     return rows.map((r) => this.mapQuote(r));
   }
 
@@ -214,9 +216,11 @@ export class SalesRepository {
     return result.changes;
   }
 
-  async listQuoteEvents(quoteId: string): Promise<QuoteEvent[]> {    const rows = await this.driver.all<QuoteEventRow>(
-      'SELECT * FROM quote_events WHERE quote_id = ? ORDER BY created_at ASC',
-      [quoteId],
+  async listQuoteEvents(quoteId: string, page?: PageQuery): Promise<QuoteEvent[]> {
+    const p = pageClause(page);
+    const rows = await this.driver.all<QuoteEventRow>(
+      `SELECT * FROM quote_events WHERE quote_id = ? ORDER BY created_at ASC${p.sql}`,
+      [quoteId, ...p.params],
     );
     return rows.map((r) => ({
       id: r.id,
@@ -400,8 +404,9 @@ export class SalesRepository {
     return row ? this.mapOrder(row) : undefined;
   }
 
-  async listOrders(): Promise<Order[]> {
-    const rows = await this.driver.all<OrderRow>('SELECT * FROM orders ORDER BY created_at DESC');
+  async listOrders(page?: PageQuery): Promise<Order[]> {
+    const p = pageClause(page);
+    const rows = await this.driver.all<OrderRow>(`SELECT * FROM orders ORDER BY created_at DESC${p.sql}`, p.params);
     return rows.map((r) => this.mapOrder(r));
   }
 
@@ -444,10 +449,11 @@ export class SalesRepository {
     });
   }
 
-  async listOrderEvents(orderId: string): Promise<OrderEvent[]> {
+  async listOrderEvents(orderId: string, page?: PageQuery): Promise<OrderEvent[]> {
+    const p = pageClause(page);
     const rows = await this.driver.all<OrderEventRow>(
-      'SELECT * FROM order_events WHERE order_id = ? ORDER BY created_at ASC',
-      [orderId],
+      `SELECT * FROM order_events WHERE order_id = ? ORDER BY created_at ASC${p.sql}`,
+      [orderId, ...p.params],
     );
     return rows.map((r) => ({
       id: r.id,

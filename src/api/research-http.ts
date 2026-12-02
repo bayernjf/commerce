@@ -3,7 +3,7 @@ import { GrowthError } from '../research/errors.js';
 import type { ResearchService } from '../research/research-service.js';
 import type { SignalType } from '../research/types.js';
 import { growthOnError } from './on-error.js';
-import { sendPage } from './pagination.js';
+import { sendPageFromQuery } from './pagination.js';
 import { readJsonBody } from './read-json.js';
 import { secureEqual } from '../util/hash.js';
 
@@ -42,13 +42,13 @@ export function createResearchApp(deps: ResearchAppDeps): Hono {
     return c.json(topic, 201);
   });
 
-  app.get('/api/v1/research/topics', async (c) => sendPage(c, await deps.service.listTopics()));
+  app.get('/api/v1/research/topics', async (c) => sendPageFromQuery(c, (page) => deps.service.listTopics(page)));
   app.get('/api/v1/research/topics/:id', async (c) =>
     c.json(await deps.service.getTopic(c.req.param('id'))),
   );
 
   app.get('/api/v1/research/topics/:id/reports', async (c) =>
-    sendPage(c, await deps.service.listReports(c.req.param('id'))),
+    sendPageFromQuery(c, (page) => deps.service.listReports(c.req.param('id'), page)),
   );
 
   // run
@@ -63,7 +63,7 @@ export function createResearchApp(deps: ResearchAppDeps): Hono {
   app.get('/api/v1/research/signals', async (c) => {
     const topicId = c.req.query('topicId');
     if (!topicId) throw new GrowthError('VALIDATION_FAILED', 'topicId query is required', 400);
-    return sendPage(c, await deps.service.listSignals(topicId));
+    return sendPageFromQuery(c, (page) => deps.service.listSignals(topicId, page));
   });
 
   app.get('/api/v1/research/insights', async (c) => {
@@ -80,7 +80,7 @@ export function createResearchApp(deps: ResearchAppDeps): Hono {
         400,
       );
     }
-    return sendPage(c, await deps.service.listInsights(topicId, status));
+    return sendPageFromQuery(c, (page) => deps.service.listInsights(topicId, status, page));
   });
 
   // insights review

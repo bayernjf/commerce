@@ -1,6 +1,7 @@
 // growth-os G3 outreach persistence (dialect-agnostic; no JSON columns).
 
 import type { StorageDriver, StorageTxn } from '../storage/driver.js';
+import { pageClause, type PageQuery } from '../util/page.js';
 import { newId } from '../util/hash.js';
 import type {
   CallbackEvent,
@@ -101,8 +102,9 @@ export class OutreachRepository {
     return row ? this.mapCampaign(row) : undefined;
   }
 
-  async listCampaigns(): Promise<Campaign[]> {
-    const rows = await this.driver.all<CampaignRow>('SELECT * FROM campaigns ORDER BY created_at DESC');
+  async listCampaigns(page?: PageQuery): Promise<Campaign[]> {
+    const p = pageClause(page);
+    const rows = await this.driver.all<CampaignRow>(`SELECT * FROM campaigns ORDER BY created_at DESC${p.sql}`, p.params);
     return rows.map((r) => this.mapCampaign(r));
   }
 
@@ -169,10 +171,11 @@ export class OutreachRepository {
     return row ? this.mapDraft(row) : undefined;
   }
 
-  async listDrafts(campaignId: string): Promise<OutreachDraft[]> {
+  async listDrafts(campaignId: string, page?: PageQuery): Promise<OutreachDraft[]> {
+    const p = pageClause(page);
     const rows = await this.driver.all<DraftRow>(
-      'SELECT * FROM outreach_drafts WHERE campaign_id = ? ORDER BY created_at ASC',
-      [campaignId],
+      `SELECT * FROM outreach_drafts WHERE campaign_id = ? ORDER BY created_at ASC${p.sql}`,
+      [campaignId, ...p.params],
     );
     return rows.map((r) => this.mapDraft(r));
   }
@@ -255,10 +258,11 @@ export class OutreachRepository {
     return event;
   }
 
-  async listEvents(draftId: string): Promise<OutreachEvent[]> {
+  async listEvents(draftId: string, page?: PageQuery): Promise<OutreachEvent[]> {
+    const p = pageClause(page);
     const rows = await this.driver.all<EventRow>(
-      'SELECT * FROM outreach_events WHERE draft_id = ? ORDER BY created_at ASC',
-      [draftId],
+      `SELECT * FROM outreach_events WHERE draft_id = ? ORDER BY created_at ASC${p.sql}`,
+      [draftId, ...p.params],
     );
     return rows.map((r) => this.mapEvent(r));
   }
@@ -319,8 +323,12 @@ export class OutreachRepository {
     return row !== undefined;
   }
 
-  async listSuppressed(): Promise<SuppressedEmail[]> {
-    const rows = await this.driver.all<SuppressedRow>('SELECT * FROM suppressed_emails ORDER BY created_at DESC');
+  async listSuppressed(page?: PageQuery): Promise<SuppressedEmail[]> {
+    const p = pageClause(page);
+    const rows = await this.driver.all<SuppressedRow>(
+      `SELECT * FROM suppressed_emails ORDER BY created_at DESC${p.sql}`,
+      p.params,
+    );
     return rows.map((r) => ({ email: r.email, reason: r.reason, createdAt: r.created_at }));
   }
 

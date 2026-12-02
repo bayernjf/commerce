@@ -5,6 +5,7 @@
 
 import { Errors } from '../research/errors.js';
 import { newId } from '../util/hash.js';
+import type { PageQuery } from '../util/page.js';
 import type { SalesDecisionGate } from './decision.js';
 import { SalesRepository } from './repository.js';
 import {
@@ -87,12 +88,12 @@ export class SalesService {
     return q;
   }
 
-  listQuotes(): Promise<Quote[]> {
-    return this.repo.listQuotes();
+  listQuotes(page?: PageQuery): Promise<Quote[]> {
+    return this.repo.listQuotes(page);
   }
 
-  listQuoteEvents(id: string) {
-    return this.repo.listQuoteEvents(id);
+  listQuoteEvents(id: string, page?: PageQuery) {
+    return this.repo.listQuoteEvents(id, page);
   }
 
   /**
@@ -238,8 +239,8 @@ export class SalesService {
     return o;
   }
 
-  listOrders(): Promise<Order[]> {
-    return this.repo.listOrders();
+  listOrders(page?: PageQuery): Promise<Order[]> {
+    return this.repo.listOrders(page);
   }
 
   // ---------- fulfillment (OP-15) ----------
@@ -268,8 +269,8 @@ export class SalesService {
     return this.getOrder(orderId);
   }
 
-  listOrderEvents(orderId: string) {
-    return this.repo.listOrderEvents(orderId);
+  listOrderEvents(orderId: string, page?: PageQuery) {
+    return this.repo.listOrderEvents(orderId, page);
   }
 
   // ---------- invoices (OP-16) ----------

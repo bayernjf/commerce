@@ -1,4 +1,5 @@
 // growth-os G3 outbound use-case orchestration. The red line is "no outbound
+import type { PageQuery } from '../util/page.js';
 // without zeus sign-off": a draft must pass submit -> zeus approval before the
 // mail port is ever called. growth-os never grades a decision locally.
 
@@ -108,8 +109,8 @@ export class OutreachService {
     return draft;
   }
 
-  listCampaigns(): Promise<Campaign[]> {
-    return this.repo.listCampaigns();
+  listCampaigns(page?: PageQuery): Promise<Campaign[]> {
+    return this.repo.listCampaigns(page);
   }
 
   async getCampaign(id: string): Promise<Campaign> {
@@ -118,8 +119,8 @@ export class OutreachService {
     return campaign;
   }
 
-  listDrafts(campaignId: string): Promise<OutreachDraft[]> {
-    return this.repo.listDrafts(campaignId);
+  listDrafts(campaignId: string, page?: PageQuery): Promise<OutreachDraft[]> {
+    return this.repo.listDrafts(campaignId, page);
   }
 
   /** Submit a draft to zeus for grading; the draft then awaits approval. */
@@ -202,8 +203,8 @@ export class OutreachService {
     return this.mustGetDraft(draftId);
   }
 
-  listEvents(draftId: string): Promise<OutreachEvent[]> {
-    return this.repo.listEvents(draftId);
+  listEvents(draftId: string, page?: PageQuery): Promise<OutreachEvent[]> {
+    return this.repo.listEvents(draftId, page);
   }
 
   // ---------- receipts (T-G3-05) ----------
@@ -212,8 +213,8 @@ export class OutreachService {
     return this.repo.addSuppressed(email, reason, this.now());
   }
 
-  listSuppressed(): Promise<SuppressedEmail[]> {
-    return this.repo.listSuppressed();
+  listSuppressed(page?: PageQuery): Promise<SuppressedEmail[]> {
+    return this.repo.listSuppressed(page);
   }
 
   /** A bounce hard-suppresses the address so it is never sent again. */

@@ -1,13 +1,11 @@
 import type { Context } from 'hono';
 import { GrowthError } from '../research/errors.js';
+import type { PageQuery } from '../util/page.js';
 
 export const DEFAULT_PAGE_LIMIT = 50;
 export const MAX_PAGE_LIMIT = 200;
 
-export interface PageQuery {
-  limit: number;
-  offset: number;
-}
+export type { PageQuery } from '../util/page.js';
 
 export interface Page<T> {
   items: T[];
@@ -60,4 +58,25 @@ export function paginate<T>(items: readonly T[], query: PageQuery): Page<T> {
 
 export function sendPage<T>(c: Context, items: readonly T[]): Response {
   return c.json(paginate(items, parsePageQuery(c)));
+}
+
+/**
+ * Repository-backed pagination: the fetcher receives limit+1 so the extra row
+ * proves a next page exists without a second COUNT query.
+ */
+export async function sendPageFromQuery<T>(
+  c: Context,
+  fetchPage: (query: PageQuery) => Promise<T[]>,
+): Promise<Response> {
+  const query = parsePageQuery(c);
+  const rows = await fetchPage({ limit: query.limit + 1, offset: query.offset });
+  const items = rows.slice(0, query.limit);
+  const nextOffset = query.offset + items.length;
+  return c.json({
+    items,
+    nextCursor:
+      rows.length > query.limit
+        ? Buffer.from(JSON.stringify({ offset: nextOffset })).toString('base64url')
+        : null,
+  });
 }

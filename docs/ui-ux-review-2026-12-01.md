@@ -43,8 +43,8 @@ growth-os 是“API-first + 人工评审”的业务系统，当前没有前端�
 
 | 编号 | 状态 | 实现 | 验收证据 |
 |---|---|---|---|
-| GO-01 | 完成 | 新增 `GET /openapi.json`，由 Hono `app.routes` 运行时生成 OpenAPI 3.1，避免手写清单漂移；`GET /docs` 提供 Swagger UI。每个 `/api/v1`、`/mcp`、`/pub`、健康与指标路由都有 operation、security、参数和 2XX/400/401/404/409/422/5XX schema；研究核心资源有详细组件 schema | smoke 输出 63 paths / 55 个 `/api/v1` paths；`tests/openapi.test.ts` 校验路径参数转换、Bearer security、requestBody 与错误响应 |
-| GO-02 | 完成（协议层） | 新增 `src/api/pagination.ts`；所有列表与嵌套事件列表统一 `{items,nextCursor}`；默认 50、上限 200，游标为不透明 base64 offset；非法 limit/cursor 返回 400 | 3 个 topic 分两页取完（2+1，末页 `nextCursor:null`）；`limit=0` 与伪造 cursor 均 400；sales/crm 既有列表断言已迁移 |
+| GO-01 | 完成 | 新增 `GET /openapi.json`，由 Hono `app.routes` 运行时生成 OpenAPI 3.1；`GET /docs` 提供无 CDN 的自包含 OpenAPI 浏览器（搜索、参数/请求体/响应表、Bearer 试调）。CRM/sales/outreach/match 的 Contact、Lead、Quote、Order、Campaign、BuyerDemand、SupplierOffer、Match 等核心资源均有字段级 item/Page/Input schema；列表 operation 声明 `limit`/`cursor`。 | `tests/openapi.test.ts` 断言 `ContactPage.items → Contact`、`TopicPage`、`TopicInput`、分页参数；`swaggerHtml()` 含 `/openapi.json` 且无 `unpkg.com`/`http(s)://` |
+| GO-02 | 完成 | 新增 `src/util/page.ts` 与 `src/api/pagination.ts`；`pageClause()` 生成 SQL `LIMIT/OFFSET`，所有 repository list 方法接 `PageQuery`，service/API 全链路透传；`sendPageFromQuery` 多取一行判断下一页。默认 50、上限 200，游标为不透明 base64 offset。 | `tests/crm-http.test.ts` 建 3 个 contact，`limit=2` 返回 2+1 且第二页 `nextCursor:null`；全量 242 测试通过；typecheck/lint/build 通过 |
 | GO-03 | 完成 | 新增 `createHealthApp`：`/livez` 仅进程存活；`/healthz` 与 `/readyz` 检查数据库、迁移 pending、search 凭据，返回 version/uptime/db/searchMode/provider；未就绪 503 且 `ok:false`；健康端点无 Bearer guard | `tests/health-http.test.ts` 覆盖 ready、数据库关闭后 503、online 缺凭据 503；smoke 首次请求即拿到 version/db/search |
 | GO-04 | 完成 | 新增 `src/cli/review.ts` 与 `npm run review`：list（默认 pending_review，支持 status/topic/limit）、topics、confirm、reject、report（`--out` 保存 markdown）、`--json`；token 缺失给出明确提示，usage exit 2、API exit 1 | 真实启动 18888 服务后，CLI 完成 topics/list/confirm 后 confirmed 列表、report 写入 `/tmp/gos-review/report.md`；无 token 时提示 `GROWTH_API_TOKEN is required` |
 | GO-05 | 完成 | 新增 `GET /api/v1/research/insights?status=&topicId=` 与 `/topics/:id/reports`；README 增加完整错误码表（400/401/404/409/422/503/500）与 retryable/修复动作；OpenAPI 声明 Error/ProblemDetails | README 错误表覆盖全部 `GrowthErrorCode` + middleware 401；OpenAPI 每个 operation 引用统一错误响应 |
@@ -54,13 +54,19 @@ growth-os 是“API-first + 人工评审”的业务系统，当前没有前端�
 
 - `npm run check:migrations`：15 对 sqlite/postgres 迁移一致。
 - `npm run typecheck`、`npm run lint`：通过。
-- `npm test`：38 个测试文件、238 个测试通过。
+- `npm test`：39 个测试文件、242 个测试通过。
 - `npm run smoke`：6 步全绿，`smoke: ok`。
 - `npm run review --` 在真实服务上完成列表、确认、报告导出。
 
-保留项：
+原保留项清零（2026-12-02）：
 
-- 分页目前是服务层内存切片（repository 仍返回全量）；协议已稳定，数据量增长后应下推到 SQL `LIMIT/OFFSET` 或键集游标。
-- OpenAPI 对非研究核心资源使用通用 object schema；路由覆盖完整，但字段级 schema 仍需逐步补全。
-- `/docs` 的 Swagger UI 资源来自 unpkg；离线环境可读 `/openapi.json`，但页面样式/交互需要 CDN。
-- `review list` 默认只取一页（最大 200），超出时提示 nextCursor；未实现自动翻页。
+- 分页已从服务层内存切片下推到 SQL `LIMIT/OFFSET`，repository → service → API 全链路使用 `PageQuery`；`LocalWatch.listDue` 同步接受 page。
+- OpenAPI 非研究核心资源已补字段级 item/Page/Input schema，列表 operation 声明 `limit`/`cursor`。
+- `/docs` 改为自包含 HTML/JS 浏览器，不再依赖 unpkg 或其他 CDN；直接 fetch 同源 `/openapi.json`。
+- `review list`/`review topics` 自动跟随 `nextCursor`，上限 20 页或约 1000 行；达到上限时保留 nextCursor 并提示缩小过滤或提高 `--limit`。`tests/review-cli.test.ts` 覆盖自动翻页与上限截断。
+
+验证补充：
+
+- `npm run typecheck`、`npm run lint`、`npm run build` 通过。
+- `npm test`：39 文件 / 242 测试通过。
+- `npm run smoke`：重跑确认 OpenAPI paths 与健康链路未回归。

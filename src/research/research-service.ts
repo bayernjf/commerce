@@ -1,4 +1,5 @@
 import type { ScoringConfig } from '../config.js';
+import type { PageQuery } from '../util/page.js';
 import { Errors } from './errors.js';
 import { collectSignals } from './collector.js';
 import { clusterInsights } from './insights.js';
@@ -51,8 +52,8 @@ export class ResearchService {
     return this.repo.createTopic(input, this.now());
   }
 
-  listTopics(): Promise<ResearchTopic[]> {
-    return this.repo.listTopics();
+  listTopics(page?: PageQuery): Promise<ResearchTopic[]> {
+    return this.repo.listTopics(page);
   }
 
   async getTopic(id: string): Promise<ResearchTopic> {
@@ -61,16 +62,16 @@ export class ResearchService {
     return topic;
   }
 
-  listSignals(topicId: string): Promise<Signal[]> {
-    return this.repo.listSignals(topicId);
+  listSignals(topicId: string, page?: PageQuery): Promise<Signal[]> {
+    return this.repo.listSignals(topicId, page);
   }
 
-  listInsights(topicId?: string, status?: InsightStatus): Promise<Insight[]> {
-    return this.repo.listInsights(topicId, status);
+  listInsights(topicId?: string, status?: InsightStatus, page?: PageQuery): Promise<Insight[]> {
+    return this.repo.listInsights(topicId, status, page);
   }
 
-  listReports(topicId: string): Promise<ResearchReport[]> {
-    return this.repo.listReports(topicId);
+  listReports(topicId: string, page?: PageQuery): Promise<ResearchReport[]> {
+    return this.repo.listReports(topicId, page);
   }
 
   async getReport(id: string): Promise<ResearchReport> {

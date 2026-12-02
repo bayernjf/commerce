@@ -60,6 +60,32 @@ describe('crm HTTP API (mounted alongside research)', () => {
     expect((await bad.json()) as { code: string }).toMatchObject({ code: 'INVALID_TRANSITION' });
   });
 
+  it('paginates repository-backed contacts and hands out a cursor', async () => {
+    const { app, leadService } = await buildApp();
+    for (const name of ['A', 'B', 'C']) {
+      await leadService.createContact({ name });
+    }
+    const first = await app.request('/api/v1/crm/contacts?limit=2');
+    expect(first.status).toBe(200);
+    const page1 = (await first.json()) as {
+      items: { id: string; name: string }[];
+      nextCursor: string | null;
+    };
+    expect(page1.items).toHaveLength(2);
+    expect(page1.nextCursor).not.toBeNull();
+
+    const second = await app.request(
+      `/api/v1/crm/contacts?limit=2&cursor=${encodeURIComponent(page1.nextCursor!)}`,
+    );
+    const page2 = (await second.json()) as {
+      items: { id: string; name: string }[];
+      nextCursor: string | null;
+    };
+    expect(page2.items).toHaveLength(1);
+    expect(page2.nextCursor).toBeNull();
+    expect([...page1.items, ...page2.items].map((item) => item.name).sort()).toEqual(['A', 'B', 'C']);
+  });
+
   it('returns 404 for a missing lead', async () => {
     const { app } = await buildApp();
     const res = await app.request('/api/v1/crm/leads/lead_missing');

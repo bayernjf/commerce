@@ -4,6 +4,7 @@
 import { Errors } from '../research/errors.js';
 import type { Signal } from '../research/types.js';
 import type { StorageTxn } from '../storage/driver.js';
+import type { PageQuery } from '../util/page.js';
 import type { CrmRepository } from './repository.js';
 import {
   LEAD_SOURCE_TYPES,
@@ -66,8 +67,8 @@ export class LeadService {
     return contact;
   }
 
-  listContacts(): Promise<Contact[]> {
-    return this.repo.listContacts();
+  listContacts(page?: PageQuery): Promise<Contact[]> {
+    return this.repo.listContacts(page);
   }
 
   // ---------- leads ----------
@@ -91,8 +92,8 @@ export class LeadService {
     return lead;
   }
 
-  listLeads(status?: LeadStatus): Promise<Lead[]> {
-    return this.repo.listLeads(status);
+  listLeads(status?: LeadStatus, page?: PageQuery): Promise<Lead[]> {
+    return this.repo.listLeads(status, page);
   }
 
   /**
@@ -225,8 +226,8 @@ export class LeadService {
     return updated;
   }
 
-  listLeadEvents(id: string): Promise<LeadEvent[]> {
-    return this.repo.listLeadEvents(id);
+  listLeadEvents(id: string, page?: PageQuery): Promise<LeadEvent[]> {
+    return this.repo.listLeadEvents(id, page);
   }
 
   async attachContact(leadId: string, contactId: string): Promise<Lead> {
@@ -252,8 +253,8 @@ export class LeadService {
     return this.repo.addFollowup(leadId, input, this.now());
   }
 
-  listFollowups(leadId: string): Promise<LeadFollowup[]> {
-    return this.repo.listFollowups(leadId);
+  listFollowups(leadId: string, page?: PageQuery): Promise<LeadFollowup[]> {
+    return this.repo.listFollowups(leadId, page);
   }
 
   async completeFollowup(id: string): Promise<void> {
@@ -262,7 +263,7 @@ export class LeadService {
   }
 
   /** Watch tick (stub): followups due now and not yet done. */
-  listDueFollowups(): Promise<LeadFollowup[]> {
-    return this.watch.listDue(this.now());
+  listDueFollowups(page?: PageQuery): Promise<LeadFollowup[]> {
+    return this.watch.listDue(this.now(), page);
   }
 }

@@ -1,6 +1,7 @@
 // growth-os G2 CRM persistence (dialect-agnostic; JSON serialized at the edge).
 
 import type { StorageDriver, StorageTxn } from '../storage/driver.js';
+import { pageClause, type PageQuery } from '../util/page.js';
 import type { ScoreBreakdown } from '../research/types.js';
 import { newId } from '../util/hash.js';
 import type {
@@ -127,9 +128,11 @@ export class CrmRepository {
     return row ? this.mapContact(row) : undefined;
   }
 
-  async listContacts(): Promise<Contact[]> {
+  async listContacts(page?: PageQuery): Promise<Contact[]> {
+    const p = pageClause(page);
     const rows = await this.driver.all<ContactRow>(
-      'SELECT * FROM contacts ORDER BY created_at DESC',
+      `SELECT * FROM contacts ORDER BY created_at DESC${p.sql}`,
+      p.params,
     );
     return rows.map((r) => this.mapContact(r));
   }
@@ -206,14 +209,16 @@ export class CrmRepository {
     return row ? this.mapLead(row) : undefined;
   }
 
-  async listLeads(status?: LeadStatus): Promise<Lead[]> {
+  async listLeads(status?: LeadStatus, page?: PageQuery): Promise<Lead[]> {
+    const p = pageClause(page);
     const rows = status
       ? await this.driver.all<LeadRow>(
-          'SELECT * FROM leads WHERE status = ? ORDER BY score DESC, created_at ASC',
-          [status],
+          `SELECT * FROM leads WHERE status = ? ORDER BY score DESC, created_at ASC${p.sql}`,
+          [status, ...p.params],
         )
       : await this.driver.all<LeadRow>(
-          'SELECT * FROM leads ORDER BY score DESC, created_at ASC',
+          `SELECT * FROM leads ORDER BY score DESC, created_at ASC${p.sql}`,
+          p.params,
         );
     return rows.map((r) => this.mapLead(r));
   }
@@ -337,18 +342,20 @@ export class CrmRepository {
     return followup;
   }
 
-  async listFollowups(leadId: string): Promise<LeadFollowup[]> {
+  async listFollowups(leadId: string, page?: PageQuery): Promise<LeadFollowup[]> {
+    const p = pageClause(page);
     const rows = await this.driver.all<FollowupRow>(
-      'SELECT * FROM lead_followups WHERE lead_id = ? ORDER BY created_at ASC',
-      [leadId],
+      `SELECT * FROM lead_followups WHERE lead_id = ? ORDER BY created_at ASC${p.sql}`,
+      [leadId, ...p.params],
     );
     return rows.map((r) => this.mapFollowup(r));
   }
 
-  async listDueFollowups(now: string): Promise<LeadFollowup[]> {
+  async listDueFollowups(now: string, page?: PageQuery): Promise<LeadFollowup[]> {
+    const p = pageClause(page);
     const rows = await this.driver.all<FollowupRow>(
-      'SELECT * FROM lead_followups WHERE due_at IS NOT NULL AND due_at <= ? AND done_at IS NULL ORDER BY due_at ASC',
-      [now],
+      `SELECT * FROM lead_followups WHERE due_at IS NOT NULL AND due_at <= ? AND done_at IS NULL ORDER BY due_at ASC${p.sql}`,
+      [now, ...p.params],
     );
     return rows.map((r) => this.mapFollowup(r));
   }
@@ -376,10 +383,11 @@ export class CrmRepository {
 
   // ---------- events ----------
 
-  async listLeadEvents(leadId: string): Promise<LeadEvent[]> {
+  async listLeadEvents(leadId: string, page?: PageQuery): Promise<LeadEvent[]> {
+    const p = pageClause(page);
     const rows = await this.driver.all<EventRow>(
-      'SELECT * FROM lead_events WHERE lead_id = ? ORDER BY created_at ASC',
-      [leadId],
+      `SELECT * FROM lead_events WHERE lead_id = ? ORDER BY created_at ASC${p.sql}`,
+      [leadId, ...p.params],
     );
     return rows.map((r) => this.mapEvent(r));
   }
