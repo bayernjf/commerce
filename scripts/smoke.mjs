@@ -52,7 +52,6 @@ const child = spawn(process.execPath, ['--experimental-sqlite', 'dist/serve.js']
     GROWTH_SEARCH_MODE: 'offline',
     GROWTH_ZEUS_MODE: 'off',
     GROWTH_MAIL_MODE: 'off',
-    GROWTH_MCP_TOKEN: 'smoke-mcp-token',
   },
   stdio: ['ignore', 'pipe', 'pipe'],
 });

@@ -1,12 +1,11 @@
 import { Hono } from 'hono';
 import type { LeadService } from '../crm/lead-service.js';
-import { secureEqual } from '../util/hash.js';
 import { authorizeServiceCredential, verifyServiceCredential } from '../auth/service-identity.js';
 import { growthOnError } from './on-error.js';
 
 export interface McpAppDeps {
   service: LeadService;
-  mcpToken?: string | undefined;
+  /** Symmetric HS256 key for service-identity JWTs minted by model-hub. */
   serviceIdentityVerifyKey?: string | undefined;
 }
 
@@ -24,21 +23,18 @@ export function createMcpApp(deps: McpAppDeps): Hono {
   app.onError(growthOnError);
 
   app.post('/mcp', async (c) => {
-    // Fail-closed (2026-11-02 review P2-2): without either the operator token
-    // or the service-identity verify key, the endpoint is disabled outright
-    // instead of exposing CRM followups (which carry reply text) to anonymous
-    // callers.
-    if (!deps.mcpToken && !deps.serviceIdentityVerifyKey) {
+    // Fail-closed (2026-11-02 review P2-2): without the service-identity
+    // verify key the endpoint is disabled outright instead of exposing CRM
+    // followups (which carry reply text) to anonymous callers.
+    if (!deps.serviceIdentityVerifyKey) {
       return c.json(
-        { jsonrpc: '2.0', id: null, error: { code: -32001, message: 'unauthorized: GROWTH_MCP_TOKEN is not configured' } },
+        { jsonrpc: '2.0', id: null, error: { code: -32001, message: 'unauthorized: SERVICE_IDENTITY_VERIFY_KEY is not configured' } },
         401,
       );
     }
     const header = c.req.header('Authorization') ?? '';
     let authorized = false;
-    if (deps.mcpToken && secureEqual(header, `Bearer ${deps.mcpToken}`)) {
-      authorized = true;
-    } else if (deps.serviceIdentityVerifyKey && header.startsWith('Bearer ')) {
+    if (header.startsWith('Bearer ')) {
       const claims = verifyServiceCredential(deps.serviceIdentityVerifyKey, header.slice(7));
       if (
         claims &&
