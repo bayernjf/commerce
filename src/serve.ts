@@ -154,7 +154,7 @@ async function main(): Promise<void> {
   app.route('/', createOutreachApp({ service: outreachService, apiToken: config.apiToken, callbackSecret: config.outreachCallbackSecret, unsubscribeSecret: config.mailUnsubscribeSecret }));
   app.route('/', createMatchApp({ service: matchService, apiToken: config.apiToken }));
   app.route('/', createSalesApp({ service: salesService, apiToken: config.apiToken }));
-  app.route('/', createMcpApp({ service: crmService, mcpToken: config.mcpToken }));
+  app.route('/', createMcpApp({ service: crmService, mcpToken: config.mcpToken, serviceIdentityVerifyKey: config.serviceIdentityVerifyKey }));
 
   app.get('/openapi.json', (c) =>
     c.json(buildOpenApi(app.routes, {

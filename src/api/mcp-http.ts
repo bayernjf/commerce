@@ -1,11 +1,13 @@
 import { Hono } from 'hono';
 import type { LeadService } from '../crm/lead-service.js';
 import { secureEqual } from '../util/hash.js';
+import { authorizeServiceCredential, verifyServiceCredential } from '../auth/service-identity.js';
 import { growthOnError } from './on-error.js';
 
 export interface McpAppDeps {
   service: LeadService;
   mcpToken?: string | undefined;
+  serviceIdentityVerifyKey?: string | undefined;
 }
 
 const PROTOCOL_VERSION = '2025-03-26';
@@ -22,17 +24,30 @@ export function createMcpApp(deps: McpAppDeps): Hono {
   app.onError(growthOnError);
 
   app.post('/mcp', async (c) => {
-    // Fail-closed (2026-11-02 review P2-2): an unconfigured token disables the
-    // endpoint outright instead of exposing CRM followups (which carry reply
-    // text) to anonymous callers.
-    if (!deps.mcpToken) {
+    // Fail-closed (2026-11-02 review P2-2): without either the operator token
+    // or the service-identity verify key, the endpoint is disabled outright
+    // instead of exposing CRM followups (which carry reply text) to anonymous
+    // callers.
+    if (!deps.mcpToken && !deps.serviceIdentityVerifyKey) {
       return c.json(
         { jsonrpc: '2.0', id: null, error: { code: -32001, message: 'unauthorized: GROWTH_MCP_TOKEN is not configured' } },
         401,
       );
     }
     const header = c.req.header('Authorization') ?? '';
-    if (!secureEqual(header, `Bearer ${deps.mcpToken}`)) {
+    let authorized = false;
+    if (deps.mcpToken && secureEqual(header, `Bearer ${deps.mcpToken}`)) {
+      authorized = true;
+    } else if (deps.serviceIdentityVerifyKey && header.startsWith('Bearer ')) {
+      const claims = verifyServiceCredential(deps.serviceIdentityVerifyKey, header.slice(7));
+      if (
+        claims &&
+        authorizeServiceCredential(claims, 'growth-os', 'growth-os:mcp:read', Math.floor(Date.now() / 1000))
+      ) {
+        authorized = true;
+      }
+    }
+    if (!authorized) {
       return c.json(
         { jsonrpc: '2.0', id: null, error: { code: -32001, message: 'unauthorized' } },
         401,
