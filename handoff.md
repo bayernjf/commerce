@@ -3,7 +3,7 @@
 ## 待办登记（标准）
 
 > 本段是本产品唯一活跃待办入口；详细背景见下方原有章节。完成一项改 `[x]`，并在“最近变更 / Recently shipped”留证据。
-> 最近同步：2026-11-22
+> 最近同步：2026-12-03
 
 <!-- tier0:todos v1 -->
 | id | title | status | priority | owner | next | evidence | updated |
@@ -12,6 +12,8 @@
 <!-- /tier0:todos -->
 
 ### 已完成（历史）
+
+- [x] **legacy `GROWTH_MCP_TOKEN` 物理下线** — 已完成（2026-12-03）：`/mcp` 只接受 model-hub 签发的 service-identity JWT（`SERVICE_IDENTITY_VERIFY_KEY` 本地验签，scope `growth-os:mcp:read`）；`GROWTH_MCP_TOKEN` 已从 `src/api/mcp-http.ts`、`src/config.ts`、`boot` posture、`serve.ts`、`scripts/onboard-zeus-watch.mjs`、`scripts/smoke.mjs`、`.env.example`、README 与测试删除。onboarding 脚本改为必须 `MODEL_HUB_URL` + `MODEL_HUB_TOKEN` 并下发 `credential`，不再发送 `token`。门：typecheck 0、lint 0、91 文件 / 735 用例全绿、build 通过。提交 `34fe846`。
 
 - [x] **T-G2-05 回访 watch 真实化** — 已完成（2026-11-22）：`scripts/onboard-zeus-watch.mjs` 修复 zeus 契约漂移（`realm` → `dataDomain`）、MCP token 必填与重复 watch 幂等；真实 E2E 跑通 `crm.listDueFollowups` → connector 握手 → `watch-tick` → `review` plan intent（参考执行体 completed），完成 followup 后 `dueCount=0`、watch 不再触发。证据 `/tmp/growth-watch-e2e/`。
 
@@ -36,7 +38,7 @@
 
 > **2026-11-07 订单序列修复迁移化**：新增 `015_order_number_sequence_repair` 双方言迁移，把原先独立脚本的修复逻辑并入迁移 runner：`INSERT ... ON CONFLICT DO NOTHING` / `INSERT OR IGNORE` 兜底建行，`UPDATE ... GREATEST(next_value, MAX(order_no 后缀))` 只升不降，`order_no` 仅接受 `ORD-<数字>`。迁移无 schema 变更、可重复执行，由 `src/serve.ts` 启动时自动应用；不再需要人工 SQL。**审计**：部署重启前先记录旧 `next_value`（`SELECT name, next_value FROM order_number_sequence WHERE name = 'order';`）并写进发布记录。**回滚**：不回退计数器，015 视为 forward-only。原 `scripts/fix-sequence-seeds.sql` 已删除，避免两套玩法并存；`scripts/preflight-014-order-sequence.sql` 保留为只读审计/预检。`growth_event_sequence` 经跨仓检索确认在 000mycodes 全仓零代码消费方（仅旧文档提及），已从预检与 runbook 移除，不做迁移。
 
-> **2026-11-06 上线四件套（代码侧可做部分）**：`package.json` 补 `pg@^8` 运行时依赖（不装 `@types/pg`：`src/storage/postgres/postgres-driver.ts` 保留结构化类型 + `@ts-expect-error`，装了反而会因指令未使用而 typecheck 失败）；014 双方言复核为天然幂等（`CREATE TABLE IF NOT EXISTS` + `INSERT OR IGNORE` / `ON CONFLICT DO NOTHING`），未改动。验证：迁移配对 14 对、typecheck、lint、31 文件/212 用例、build 全绿；`migrate:pg:status` 已能走到连接阶段（无库时为 `ECONNREFUSED`）。生产仍待人工：停服 → 跑 014 → 配 `GROWTH_MCP_TOKEN`；种子偏小改由 015 在启动时自动修复。
+> **2026-11-06 上线四件套（代码侧可做部分）**：`package.json` 补 `pg@^8` 运行时依赖（不装 `@types/pg`：`src/storage/postgres/postgres-driver.ts` 保留结构化类型 + `@ts-expect-error`，装了反而会因指令未使用而 typecheck 失败）；014 双方言复核为天然幂等（`CREATE TABLE IF NOT EXISTS` + `INSERT OR IGNORE` / `ON CONFLICT DO NOTHING`），未改动。验证：迁移配对 14 对、typecheck、lint、31 文件/212 用例、build 全绿；`migrate:pg:status` 已能走到连接阶段（无库时为 `ECONNREFUSED`）。生产仍待人工：停服 → 跑 014 → 配 `SERVICE_IDENTITY_VERIFY_KEY`（原 `GROWTH_MCP_TOKEN` 已于 2026-12-03 物理下线）；种子偏小改由 015 在启动时自动修复。
 
 > **2026-11-06 加固补登**：`scripts/migrate.mjs` 的 Postgres 连接失败改为带错误码与修复建议的可读提示（不再裸抛 `ECONNREFUSED`）；CI 新增 `migrate:pg:status` 预检步骤，无 `GROWTH_DATABASE_URL` 时跳过而非失败；新增 `scripts/preflight-014-order-sequence.sql`，并在下方补 014 执行前预检与回滚预案。
 
