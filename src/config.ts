@@ -39,7 +39,6 @@ export interface AppConfig {
   leadMinScore: number;
   /** Quotes at/above this amount (integer cents) require a zeus D2 approval. */
   quoteApprovalThresholdCents: number;
-  mcpToken?: string | undefined;
   /** Symmetric HS256 key for verifying service-identity JWTs minted by model-hub. */
   serviceIdentityVerifyKey?: string | undefined;
   outreachCallbackSecret?: string | undefined;
@@ -84,7 +83,6 @@ export function loadConfig(): AppConfig {
     leadMinScore: num('LEAD_MIN_SCORE', 60),
     // Default D2 gate at 5,000.00 (major currency units); override per deploy.
     quoteApprovalThresholdCents: num('GROWTH_QUOTE_APPROVAL_THRESHOLD_CENTS', 500_000),
-    mcpToken: process.env.GROWTH_MCP_TOKEN || undefined,
     serviceIdentityVerifyKey: process.env.SERVICE_IDENTITY_VERIFY_KEY || undefined,
     outreachCallbackSecret: process.env.GROWTH_OUTREACH_CALLBACK_SECRET || undefined,
     scoring: {

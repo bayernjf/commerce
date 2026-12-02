@@ -23,7 +23,7 @@ describe('auth posture log line', () => {
       apiToken: 'tok',
       outreachCallbackSecret: 'sec',
       mailUnsubscribeSecret: 'usec',
-      mcpToken: 'mtok',
+      serviceIdentityVerifyKey: 'verify-key',
     });
     expect(posture).toEqual({
       mode: 'fail-closed',
@@ -43,7 +43,7 @@ describe('auth posture log line', () => {
       apiToken: undefined,
       outreachCallbackSecret: undefined,
       mailUnsubscribeSecret: undefined,
-      mcpToken: undefined,
+      serviceIdentityVerifyKey: undefined,
       searchMode: 'online',
       zeusMode: 'online',
       mailMode: 'smtp',

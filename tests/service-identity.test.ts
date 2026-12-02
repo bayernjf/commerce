@@ -66,14 +66,4 @@ describe('growth-os /mcp service credential guard', () => {
     });
     expect(res.status).toBe(401);
   });
-
-  it('still accepts the operator token', async () => {
-    const app = createMcpApp({ service, mcpToken: 'tok', serviceIdentityVerifyKey: KEY });
-    const res = await app.request('/mcp', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', Authorization: 'Bearer tok' },
-      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize' }),
-    });
-    expect(res.status).toBe(200);
-  });
 });

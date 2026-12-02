@@ -74,7 +74,8 @@ async function runOnboard(url: string): Promise<string> {
       ZEUS_URL: url,
       ZEUS_TOKEN: 'zeus-token',
       GROWTH_MCP_URL: 'http://127.0.0.1:8788/mcp',
-      GROWTH_MCP_TOKEN: 'mcp-token',
+      MODEL_HUB_URL: 'http://127.0.0.1:8790',
+      MODEL_HUB_TOKEN: 'project-token',
       WATCH_SKILL: 'review',
     },
   });
@@ -97,7 +98,7 @@ afterEach(async () => {
 });
 
 describe('onboard-zeus-watch', () => {
-  it('uses dataDomain, sends the MCP token, and does not duplicate a live watch on rerun', async () => {
+  it('uses dataDomain, sends the service-identity credential, and does not duplicate a live watch on rerun', async () => {
     const fake = await startFakeZeus();
     closers.push(fake.close);
 
@@ -111,8 +112,9 @@ describe('onboard-zeus-watch', () => {
       id: 'growth-os',
       endpoint: 'http://127.0.0.1:8788/mcp',
       permissions: ['mcp:crm.listDueFollowups'],
-      token: 'mcp-token',
+      credential: { hubUrl: 'http://127.0.0.1:8790', projectToken: 'project-token' },
     });
+    expect((declare?.body as Record<string, unknown>).token).toBeUndefined();
     expect(register?.body).toMatchObject({
       dataDomain: 'personal',
       predicate: { source: 'connector', op: 'present', field: 'dueCount' },

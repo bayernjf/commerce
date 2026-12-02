@@ -214,8 +214,9 @@ the database or committed.
 `GROWTH_API_TOKEN` is required: the server refuses to boot without it, and
 every `/api/v1/*` route then demands `Authorization: Bearer <token>` compared
 in constant time (Tier0 review 2026-10-30 H1). The MCP endpoint `/mcp` requires
-`GROWTH_MCP_TOKEN`: when it is unset every request is rejected (fail-closed).
-The boot log prints the active auth posture.
+a service-identity JWT (`SERVICE_IDENTITY_VERIFY_KEY`); when the key is unset
+every request is rejected (fail-closed). The legacy `GROWTH_MCP_TOKEN` static
+bearer was removed in 2026-12. The boot log prints the active auth posture.
 
 ## Layout
 
