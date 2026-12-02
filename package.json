@@ -21,6 +21,9 @@
     "backup": "node --experimental-sqlite scripts/backup-growth-os.mjs",
     "restore": "node --experimental-sqlite scripts/restore-growth-os.mjs",
     "review": "node dist/cli/review.js",
+    "start:exec": "node --experimental-sqlite dist/execution/serve.js",
+    "batch": "node --experimental-sqlite dist/execution/cli/batch.js",
+    "gsc:auth": "node dist/execution/cli/gsc-auth.js",
     "smoke": "npm run build && node --experimental-sqlite scripts/smoke.mjs"
   },
   "dependencies": {
