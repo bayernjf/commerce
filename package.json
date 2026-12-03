@@ -4,8 +4,12 @@
   "private": true,
   "description": "Operations personal agent for growth: market research, demand discovery, prospecting, CRM and outreach. G1 is read-only research (signal engine + reports); outbound actions are gated by zeus (Tier0 G1).",
   "type": "module",
+  "workspaces": [
+    "commerce-os",
+    "ops-console"
+  ],
   "engines": {
-    "node": ">=22.0.0"
+    "node": ">=22.12.0"
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
@@ -26,7 +30,10 @@
     "check:site-urls": "node scripts/check-site-urls.mjs",
     "smoke:offline": "sh scripts/dogfood-smoke.sh",
     "gsc:auth": "node dist/execution/cli/gsc-auth.js",
-    "smoke": "npm run build && node --experimental-sqlite scripts/smoke.mjs"
+    "smoke": "npm run build && node --experimental-sqlite scripts/smoke.mjs",
+    "build:all": "npm run build && npm run build -w commerce-os && npm run build -w ops-console",
+    "test:all": "npm run test && npm run test -w commerce-os && npm run test -w ops-console",
+    "typecheck:all": "npm run typecheck && npm run typecheck -w commerce-os && npm run typecheck -w ops-console"
   },
   "dependencies": {
     "@hono/node-server": "^1.13.0",
