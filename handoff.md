@@ -8,7 +8,7 @@
 <!-- tier0:todos v1 -->
 | id | title | status | priority | owner | next | evidence | updated |
 |---|---|---|---|---|---|---|---|
-| GO-01 | G4 运营化（外部依赖） | blocked | p1 | external | 真实云/域名/密钥/合规，含 SPF/DKIM/DMARC 与跨境数据评估 | - | 2026-11-22 |
+| GO-01 | G4 运营化（外部依赖） | planned | p3 | external | 后置：真实云/域名/密钥/合规（SPF/DKIM/DMARC、跨境数据评估）；本地 MVP 不依赖 | - | 2026-12-03 |
 <!-- /tier0:todos -->
 
 ### 已完成（历史）
