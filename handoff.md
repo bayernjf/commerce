@@ -1,4 +1,4 @@
-# growth-os handoff
+# Handoff — growth-os
 
 ## 待办登记（标准）
 
@@ -8,7 +8,7 @@
 <!-- tier0:todos v1 -->
 | id | title | status | priority | owner | next | evidence | updated |
 |---|---|---|---|---|---|---|---|
-| GO-01 | G4 运营化（外部依赖） | blocked | p1 | external | 真实云/域名/密钥/合规，含 SPF/DKIM/DMARC 与跨境数据评估 | - | 2026-11-22 |
+| GO-01 | G4 运营化（外部依赖） | planned | p3 | external | 后置：真实云/域名/密钥/合规（SPF/DKIM/DMARC、跨境数据评估）；本地 MVP 不依赖 | - | 2026-12-03 |
 <!-- /tier0:todos -->
 
 ### 已完成（历史）
@@ -44,6 +44,17 @@
 
 > 状态主入口。开工前先读；每完成一个工作单元立即更新（已完成划掉、待办保留）。
 
+
+
+## 文档地图
+
+- 文档入口：`docs/README.md`。
+- 待办入口：本文件 `## 待办登记（标准）`。
+
+## 归档惯例
+
+- 最近 5 条变更保留在本文件；更早记录滚入 `docs/handoff-archive-YYYY-MM-DD.md`。
+- 归档文件冻结只读，不再追加新决策。
 
 ## 014_order_number_sequence 执行前预检与回滚预案（2026-11-06）
 
