@@ -51,3 +51,9 @@ npm run check:migrations && npm run typecheck && npm run lint && npm test && npm
 - 英文原子提交：`<type>(<scope>): <subject>`，按任务分组；**不 push**。
 - 提交作者必须是用户本人，禁止 AI co-author trailer。
 - 未授权不得 commit。
+
+## 全局文档与 Git 规范
+
+- Git 分支、提交、PR：遵循 [`bayjf/docs/GIT-CONVENTION.md`](../bayjf/docs/GIT-CONVENTION.md)。
+- 文档目录、命名、handoff 与归档：遵循 [`bayjf/docs/DOC-CONVENTION.md`](../bayjf/docs/DOC-CONVENTION.md)。
+- 本仓文档入口：[`docs/README.md`](docs/README.md)。
