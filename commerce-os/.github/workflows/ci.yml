@@ -1,0 +1,76 @@
+name: ci
+
+on:
+  push:
+    branches: [main, dev, "**"]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node-version: [22.x]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js ${{ matrix.node-version }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+
+      - name: "Clone and build sibling zeus (file: dependency zeus-client)"
+        run: |
+          ZEUS_DIR="$GITHUB_WORKSPACE/../zeus"
+          git clone --depth 1 https://github.com/${{ github.repository_owner }}/zeus.git "$ZEUS_DIR"
+          # zeus main depends on @model-hub/model-kit via file:../model-hub;
+          # provide the sibling the same way zeus's own CI does, or its
+          # build fails with TS2307.
+          git clone --depth 1 https://github.com/${{ github.repository_owner }}/model-hub.git "$GITHUB_WORKSPACE/../model-hub"
+          npm ci --prefix "$GITHUB_WORKSPACE/../model-hub" --no-audit --no-fund
+          # commerce-os imports @model-hub/model-kit directly (file: dep); its
+          # package exports point at dist/, so build the kit before install.
+          npm run build --prefix "$GITHUB_WORKSPACE/../model-hub/packages/model-kit"
+          cd "$ZEUS_DIR"
+          npm ci
+          npm run build
+
+      - name: Install dependencies
+        run: npm ci
+      # Storefront tests import front/src, so Vite resolves front/tsconfig.json
+      # (extends astro/tsconfigs/strict). Without the front workspace install,
+      # the run fails with TSConfckParseError on the missing astro tsconfig.
+      - name: Install storefront dependencies
+        run: npm ci --prefix front --no-audit --no-fund
+      - name: Verify paired migrations (sqlite + postgres)
+        run: npm run check:migrations
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Lint
+        run: npm run lint
+      - name: OpenAPI contract lint
+        run: npm run openapi:lint
+      - name: Secret-boundary scan
+        run: npm run lint:secrets
+      - name: Unit + e2e tests
+        run: npm test
+      - name: Build
+        run: npm run build
+
+      - name: "Clone and build sibling code-audit"
+        run: |
+          AUDIT_DIR="$GITHUB_WORKSPACE/../code-audit"
+          git clone --depth 1 https://github.com/${{ github.repository_owner }}/code-audit.git "$AUDIT_DIR"
+          npm ci --prefix "$AUDIT_DIR" --no-audit --no-fund
+          npm run build --prefix "$AUDIT_DIR"
+
+      - name: "Release audit gate (code-audit)"
+        run: node "$GITHUB_WORKSPACE/../code-audit/dist/cli.js" --repo . --config audit.config.json --profile release --out .code-audit/release
+
+      - name: "Upload audit evidence"
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: code-audit-release
+          path: .code-audit/release
+          if-no-files-found: warn

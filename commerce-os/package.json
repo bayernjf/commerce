@@ -1,0 +1,46 @@
+{
+  "name": "commerce-os",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Self-operated commerce minimal loop: products / orders / channel adapters / aftersales; decisions are delegated to zeus via zeus-client (Tier0 M3).",
+  "type": "module",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "start": "node --experimental-sqlite dist/serve.js",
+    "test": "vitest run",
+    "lint": "eslint .",
+    "migrate:up": "node --experimental-sqlite scripts/migrate.mjs up",
+    "migrate:status": "node --experimental-sqlite scripts/migrate.mjs status",
+    "migrate:pg:up": "node scripts/migrate.mjs up --driver postgres",
+    "migrate:pg:status": "node scripts/migrate.mjs status --driver postgres",
+    "check:migrations": "bash scripts/check-migrations.sh",
+    "backup:state": "node --experimental-sqlite scripts/backup-commerce.mjs",
+    "restore:state": "node --experimental-sqlite scripts/restore-commerce.mjs",
+    "e2e:storefront": "bash scripts/e2e-storefront.sh",
+    "e2e:storefront:console": "bash scripts/e2e-storefront.sh --with-console",
+    "lint:secrets": "bash scripts/scan-secrets.sh",
+    "openapi:lint": "redocly lint openapi.yaml",
+    "openapi:breaking": "node scripts/check-openapi-breaking.mjs"
+  },
+  "dependencies": {
+    "@hono/node-server": "^1.13.0",
+    "@model-hub/model-kit": "file:../../model-hub/packages/model-kit",
+    "hono": "^4.13.13",
+    "js-yaml": "^4.3.2",
+    "swagger-ui-dist": "^5.36.0",
+    "zeus-client": "file:../../zeus/packages/zeus-client"
+  },
+  "devDependencies": {
+    "@redocly/cli": "^2.84.0",
+    "@types/js-yaml": "^4.0.9",
+    "@types/node": "^22.10.5",
+    "eslint": "^9.0.0",
+    "typescript": "^5.7.2",
+    "typescript-eslint": "^8.0.0",
+    "vitest": "^2.1.0"
+  }
+}

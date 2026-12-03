@@ -1,0 +1,8 @@
+node_modules/
+dist/
+data/
+.code-audit/
+*.log
+.env
+.DS_Store
+backups/
