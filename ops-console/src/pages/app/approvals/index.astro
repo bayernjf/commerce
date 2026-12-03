@@ -1,0 +1,27 @@
+---
+import ConsoleLayout from '../../../layouts/ConsoleLayout.astro';
+import ApprovalList from '../../../islands/ApprovalList';
+import { getContext } from '../../../server/context.js';
+import { listApprovals } from '../../../server/approvals-service.js';
+import type { DecisionRecord } from '../../../server/upstream/types.js';
+
+const session = Astro.locals.session!;
+let initial: DecisionRecord[] = [];
+let loadError: string | null = null;
+try {
+  initial = await listApprovals(getContext());
+} catch (thrown) {
+  // Fail-closed: hand the error to the island so it renders a retryable error
+  // instead of a successful-but-empty list (checklist C7).
+  loadError = thrown instanceof Error ? thrown.message : String(thrown);
+}
+const refreshMs = getContext().config.notify.listRefreshMs;
+---
+<ConsoleLayout title="审批工作台" session={session}>
+  <ApprovalList
+    client:load
+    initial={initial}
+    refreshMs={refreshMs}
+    initialError={loadError}
+  />
+</ConsoleLayout>
