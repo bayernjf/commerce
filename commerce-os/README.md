@@ -62,14 +62,14 @@ SERVICE_IDENTITY_SIGNING_KEY=local-dev-verify-key-that-is-32-chars \
     --service ops-console --audience commerce-os --scope commerce-os:products:read
 ```
 
-审计证据用同级 `code-audit` 跑：
+审计证据用同级 `themis` 跑：
 
 ```bash
-node ../code-audit/dist/cli.js --repo . --config audit.config.json --profile fast --out .code-audit/fast
-node ../code-audit/dist/cli.js --repo . --config audit.config.json --profile release --out .code-audit/release
+node ../themis/dist/cli.js --repo . --config audit.config.json --profile fast --out .themis/fast
+node ../themis/dist/cli.js --repo . --config audit.config.json --profile release --out .themis/release
 ```
 
-`fast` 只跑 typecheck + lint；`release` 跑迁移配对、typecheck、lint、密钥扫描、测试和构建，并把日志与 SHA-256 写入 `.code-audit/release/`。
+`fast` 只跑 typecheck + lint；`release` 跑迁移配对、typecheck、lint、密钥扫描、测试和构建，并把日志与 SHA-256 写入 `.themis/release/`。
 
 `SERVICE_IDENTITY_VERIFY_KEY` 必须配置：授权为 fail-closed，未配置时服务拒绝启动
 （启动日志会打印一行当前授权姿态）。`/api/v1` 运营路由需要 service-identity

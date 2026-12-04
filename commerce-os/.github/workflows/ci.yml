@@ -57,20 +57,20 @@ jobs:
       - name: Build
         run: npm run build
 
-      - name: "Clone and build sibling code-audit"
+      - name: "Clone and build sibling themis"
         run: |
-          AUDIT_DIR="$GITHUB_WORKSPACE/../code-audit"
-          git clone --depth 1 https://github.com/${{ github.repository_owner }}/code-audit.git "$AUDIT_DIR"
+          AUDIT_DIR="$GITHUB_WORKSPACE/../themis"
+          git clone --depth 1 https://github.com/${{ github.repository_owner }}/themis.git "$AUDIT_DIR"
           npm ci --prefix "$AUDIT_DIR" --no-audit --no-fund
           npm run build --prefix "$AUDIT_DIR"
 
-      - name: "Release audit gate (code-audit)"
-        run: node "$GITHUB_WORKSPACE/../code-audit/dist/cli.js" --repo . --config audit.config.json --profile release --out .code-audit/release
+      - name: "Release audit gate (themis)"
+        run: node "$GITHUB_WORKSPACE/../themis/dist/cli.js" --repo . --config audit.config.json --profile release --out .themis/release
 
       - name: "Upload audit evidence"
         uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: code-audit-release
-          path: .code-audit/release
+          name: themis-release
+          path: .themis/release
           if-no-files-found: warn
