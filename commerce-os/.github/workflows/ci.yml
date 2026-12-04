@@ -1,3 +1,6 @@
+# INACTIVE: GitHub only runs workflows from the repo-root .github/workflows/.
+# This file is the pre-2026-12-04 growth-os root workflow, kept as history inside
+# the commerce-os workspace. The active gate lives in ../../.github/workflows/ci.yml.
 name: ci
 
 on:
