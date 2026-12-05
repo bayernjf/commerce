@@ -7,7 +7,9 @@
 # OrbStack's host gateway. The same applies to the fake webhook receiver.
 services:
   ops-console:
-    build: .
+    build:
+      context: ..
+      dockerfile: ops-console/Dockerfile
     image: ops-console:local
     container_name: ops-console
     restart: unless-stopped
