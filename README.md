@@ -1,8 +1,9 @@
-# growth-os
+# commerce
 
-Operations personal agent for growth: **market research, demand discovery,
-prospecting, CRM and outreach**. It is an L3 business system in the Tier0
-portfolio, sibling to `commerce-os`, orchestrated by the `zeus` kernel.
+Commerce operations and growth application: **market research, demand discovery,
+prospecting, CRM and outreach**, plus the operations console. It is an L3
+business system in the Tier0 portfolio, orchestrated by the `zeus` kernel;
+`commerce-os` and `ops-console` are its npm workspaces.
 
 The repo hosts two planes: the **research plane** (G1 read-only loop) and the
 **execution plane** (absorbed from `growth-agent` on 2026-12-03, at
@@ -17,8 +18,8 @@ The repo hosts two planes: the **research plane** (G1 read-only loop) and the
 | G3 | Email outreach, gated by zeus (default D2 human approval; no send without sign-off) | planned |
 | G4 | Operations hardening (real credentials, hosted persistence, remote) | external-blocked |
 
-Explicitly **not** in scope: shopping / ticketing / payments (owned by
-commerce-os), autonomous sending, self-built models.
+Explicitly **not** in scope: shopping / ticketing / payments (provided by the
+`commerce-os` workspace), autonomous sending, self-built models.
 
 ## G1 in one loop
 
