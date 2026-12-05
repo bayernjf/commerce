@@ -5,13 +5,13 @@
 本机 macOS 开发只用 OrbStack，不再使用 Docker Desktop。**本仓自身不依赖容器**：
 服务用 `node --experimental-sqlite` 跑，数据落在本地 SQLite 文件，不需要
 Postgres / Redis。它读取或调用的 Tier 0 服务才需要 OrbStack，完整约定见
-`../bayjf/AGENTS.md` 的「本地容器运行时约定（macOS）」。
+`../../bayjf/AGENTS.md` 的「本地容器运行时约定（macOS）」。
 
 ## 这是什么
 Tier0 产品族的**面向人运营工作台**（M8）。形态：**单进程 Astro 7 SSR（node adapter）+ React 19 交互岛**。Astro 服务端聚合 zeus 决策/组织 API（`/api/v1/*`）与 commerce-os API（`/api/v1/*`），页面服务端渲染，审批按钮/表单/列表刷新等少量交互用 React 岛。**服务端只做聚合与鉴权透传，不持有业务规则**；关掉控制台，zeus/commerce 底层 API 不受影响。
 
 ## 硬边界（违反即返工）
-- 只在**本仓** `/Users/jiangfeng/000mycodes/ops-console` 改动。**禁止修改** zeus / commerce-os / agent-world / atlas / loom / agent-dev 任何代码。
+- 只在**本仓** `/Users/jiangfeng/000mycodes/commerce/ops-console` 改动。**禁止修改** zeus / commerce-os / agent-world / atlas / loom / agent-dev 任何代码。
 - 上游缺接口时不自己改内核：在 `handoff.md` 的"内核缺口（需回到 zeus/commerce 做）"登记（缺什么、期望形状、阻塞哪个验收）。
 - 明确不做：多租户/租户隔离、计费、自研支付/物流/发票/记账、自研财务/CRM/采购、M7 任务执行监控。
 - 不做现网部署、不 push 任何远程、不连真实外部 webhook；通知只做本地接收端投递验证。
@@ -56,12 +56,12 @@ ops-console/
 ```
 
 ## 本地联调（优先对真实服务，不臆造 API）
-1. 确保 `../zeus`、`../commerce-os` 已 `npm run build`（dist 存在）。
+1. 确保 `../../zeus`、`../commerce-os` 已 `npm run build`（dist 存在）。
 2. `cp .env.example .env`（根目录）；`npm install`。
 3. `npm run dev:upstream` 起 zeus(3020)+commerce(3021)。
 4. `npm run dev` 起 SSR 控制台(3022)；通知验收时 `npm run dev:receiver` 起接收端(3023)。
 5. 契约形状依据（读代码，不要猜）：
-   - zeus：`../zeus/tests/decision-contract-v1.test.ts`、`../zeus/tests/org-contract-v1.test.ts`、`../zeus/src/http/decision-v1.ts`、`../zeus/src/http/org-v1.ts`、`../zeus/src/core/decision-service/types.ts`。
+   - zeus：`../../zeus/tests/decision-contract-v1.test.ts`、`../../zeus/tests/org-contract-v1.test.ts`、`../../zeus/src/http/decision-v1.ts`、`../../zeus/src/http/org-v1.ts`、`../../zeus/src/core/decision-service/types.ts`。
    - commerce：`../commerce-os/src/api/routes.ts`、`../commerce-os/src/dashboard/dashboard-service.ts`、`../commerce-os/tests/`。
 6. 真实上游成本过高时允许契约级 mock（Vitest 内 node:http 假上游），但形状严格对照上述文件；交付时说明哪些真实、哪些 mock。
 
@@ -73,6 +73,6 @@ ops-console/
 
 ## 全局文档与 Git 规范
 
-- Git 分支、提交、PR：优先读本地 `../bayjf/docs/GIT-CONVENTION.md`；远程/CI 兜底读 [GitHub](https://github.com/bayernjf/bayjf/blob/dev/docs/GIT-CONVENTION.md)。
-- 文档目录、命名、handoff 与归档：遵循 [`bayjf/docs/DOC-CONVENTION.md`](../bayjf/docs/DOC-CONVENTION.md)。
+- Git 分支、提交、PR：优先读本地 `../../bayjf/docs/GIT-CONVENTION.md`；远程/CI 兜底读 [GitHub](https://github.com/bayernjf/bayjf/blob/dev/docs/GIT-CONVENTION.md)。
+- 文档目录、命名、handoff 与归档：遵循 [`bayjf/docs/DOC-CONVENTION.md`](../../bayjf/docs/DOC-CONVENTION.md)。
 - 本仓文档入口：[`docs/README.md`](docs/README.md)。

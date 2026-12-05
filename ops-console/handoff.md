@@ -3,7 +3,7 @@
 ## 待办登记（标准）
 
 > 本段是本产品唯一活跃待办入口；详细背景见下方原有章节。完成一项改 `[x]`，并在“最近变更 / Recently shipped”留证据。
-> 最近同步：2026-12-03
+> 最近同步：2026-12-06
 
 <!-- tier0:todos v1 -->
 | id | title | status | priority | owner | next | evidence | updated |
@@ -14,6 +14,8 @@
 <!-- /tier0:todos -->
 
 ### 已完成（历史）
+
+- [x] **本地运行态修复（2026-12-06）** — `ops-console` 镜像改为从 commerce monorepo 根构建（`docker build -f ops-console/Dockerfile .`，`npm ci --workspace ops-console`），不再依赖已不存在的独立 `ops-console/package-lock.json`；`docker compose` 构建上下文同步改为 `..`。`scripts/dev-upstream.sh` 改指 `commerce/commerce-os` 与 `../../zeus`，使用 `node --experimental-sqlite dist/serve.js`，并从 `.env` 读取 zeus token / webhook secret。验证：镜像重建后 `/healthz` 200，假接收端 `/api/notify/test` 返回 `delivered/attempts=1/httpStatus=200`；脚本重启后 zeus 3020 与 commerce 3021 均 200。提交 `3b784d4`、`b38bcab`（未 push）。
 
 - [x] **commerce 静态 token 下线（2026-12-03）** — `COMMERCE_API_TOKEN` 已从 `config.commerce`、`context.ts`、`.env.example`、README/CONTRACT 移除；commerce 上游只走 `MODEL_HUB_TOKEN` 的 `ServiceCredentialProvider`，未设置时按 fail-closed 返回 503。`dev-upstream.sh` 改为用 `SERVICE_IDENTITY_VERIFY_KEY` 起 commerce；`seed-dev.sh` / `verify-batch1.sh` / `verify-batch2.sh` 改用 `scripts/mint-commerce-credential.sh` 现场铸短时 JWT。门：`astro check` 0 error、`eslint` 0、`vitest 39 文件 / 273 用例` 全绿、`astro build` 通过。
 
