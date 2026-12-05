@@ -4,9 +4,11 @@
 #   zeus      -> http://127.0.0.1:3020  (decision + org HTTP API v1)
 #   commerce  -> http://127.0.0.1:3021  (commerce-os API + dashboard)
 #
-# Both run from the sibling repos /Users/jiangfeng/000mycodes/{zeus,commerce-os}
-# using their committed `dist/` builds. Run `npm run build` in each repo first if
-# dist is stale. Data is kept under ./data/dev-upstream and is safe to delete.
+# zeus lives at ../../zeus (sibling of the commerce monorepo); commerce-os is
+# ../commerce-os inside the monorepo. Both use their committed `dist/` builds.
+# Run `npm run build` in zeus, and `npm run build -w commerce-os` in commerce,
+# first if dist is stale. Data is kept under ./data/dev-upstream and is safe
+# to delete.
 #
 # Usage:
 #   bash scripts/dev-upstream.sh          start both (foreground logs in data/)
@@ -18,11 +20,19 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DATA_DIR="$ROOT_DIR/data/dev-upstream"
 mkdir -p "$DATA_DIR"
 
-ZEUS_DIR="${ZEUS_DIR:-/Users/jiangfeng/000mycodes/zeus}"
-COMMERCE_DIR="${COMMERCE_DIR:-/Users/jiangfeng/000mycodes/commerce-os}"
+ZEUS_DIR="${ZEUS_DIR:-$ROOT_DIR/../../zeus}"
+COMMERCE_DIR="${COMMERCE_DIR:-$ROOT_DIR/..}"
 ZEUS_PORT=3020
 COMMERCE_PORT=3021
-ZEUS_TOKEN="${ZEUS_INTERNAL_TOKEN:-local-zeus-token}"
+read_env() {
+  local key="$1" file="$ROOT_DIR/.env"
+  [ -f "$file" ] || return 0
+  awk -F= -v key="$key" '$1 == key { sub(/^[^=]*=/, ""); print; exit }' "$file"
+}
+ZEUS_TOKEN="${ZEUS_INTERNAL_TOKEN:-$(read_env ZEUS_INTERNAL_TOKEN)}"
+ZEUS_TOKEN="${ZEUS_TOKEN:-local-zeus-token}"
+ZEUS_WEBHOOK_SECRET="${OPS_DECISION_WEBHOOK_SECRET:-$(read_env OPS_DECISION_WEBHOOK_SECRET)}"
+ZEUS_WEBHOOK_SECRET="${ZEUS_WEBHOOK_SECRET:-local-decision-webhook-secret-change-me}"
 COMMERCE_VERIFY_KEY="${SERVICE_IDENTITY_VERIFY_KEY:-local-dev-verify-key-that-is-32-chars}"
 
 zeus_pid_file="$DATA_DIR/zeus.pid"
@@ -63,18 +73,18 @@ case "${1:-start}" in
       ZEUS_INTERNAL_TOKEN="$ZEUS_TOKEN" \
       ZEUS_DB_FILE="$DATA_DIR/zeus.db" \
       ZEUS_DECISION_WEBHOOK_URL="http://127.0.0.1:3022/api/inbound/zeus/decision-webhook" \
-      ZEUS_DECISION_WEBHOOK_SECRET="${OPS_DECISION_WEBHOOK_SECRET:-local-decision-webhook-secret-change-me}" \
+      ZEUS_DECISION_WEBHOOK_SECRET="$ZEUS_WEBHOOK_SECRET" \
       node dist/http/serve.js >> "$DATA_DIR/zeus.log" 2>&1 &
       echo $! > "$zeus_pid_file"
     )
     (
-      cd "$COMMERCE_DIR"
+      cd "$COMMERCE_DIR/commerce-os"
       COMMERCE_PORT="$COMMERCE_PORT" COMMERCE_HOST=127.0.0.1 \
       COMMERCE_SQLITE_PATH="$DATA_DIR/commerce.db" \
       ZEUS_BASE_URL="http://127.0.0.1:$ZEUS_PORT" \
       ZEUS_INTERNAL_TOKEN="$ZEUS_TOKEN" \
       SERVICE_IDENTITY_VERIFY_KEY="$COMMERCE_VERIFY_KEY" \
-      node dist/serve.js >> "$DATA_DIR/commerce.log" 2>&1 &
+      node --experimental-sqlite dist/serve.js >> "$DATA_DIR/commerce.log" 2>&1 &
       echo $! > "$commerce_pid_file"
     )
     sleep 4
