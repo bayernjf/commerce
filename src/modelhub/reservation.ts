@@ -8,7 +8,7 @@
 // createReservedModelKit() from the opt-in feature. Everything here fails
 // closed: an unset reservation means no model, never an implicit paid call.
 
-import { initModelKit, type ModelKit } from '@model-hub/model-kit';
+import { initModelKit, type ModelKit } from '@bayjf/model-kit';
 
 const OFF_VALUES = new Set(['1', 'true', 'yes', 'on']);
 

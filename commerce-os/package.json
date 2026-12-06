@@ -28,7 +28,7 @@
   },
   "dependencies": {
     "@hono/node-server": "^1.13.0",
-    "@model-hub/model-kit": "file:../../model-hub/packages/model-kit",
+    "@bayjf/model-kit": "^0.5.0",
     "hono": "^4.13.13",
     "js-yaml": "^4.3.2",
     "swagger-ui-dist": "^5.36.0",

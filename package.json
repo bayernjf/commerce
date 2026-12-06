@@ -41,7 +41,7 @@
     "nodemailer": "^6.9.16",
     "pg": "^8.23.1",
     "zeus-client": "file:../zeus/packages/zeus-client",
-    "@model-hub/model-kit": "file:../model-hub/packages/model-kit"
+    "@bayjf/model-kit": "^0.5.0"
   },
   "devDependencies": {
     "@types/node": "^22.10.5",

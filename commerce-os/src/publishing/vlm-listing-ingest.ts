@@ -11,7 +11,7 @@
 // root (serve.ts) owns hub URL/token lifecycle.
 
 import { CommerceError } from '../util/errors.js';
-import type { ChatMessage, ContentPart } from '@model-hub/model-kit';
+import type { ChatMessage, ContentPart } from '@bayjf/model-kit';
 import type { ListingIngestInput, ListingIngestPort, ListingIngestResult } from './listing-ingest.js';
 
 /** Minimal multimodal chat call the adapter needs; ModelKit.chat satisfies it. */
@@ -139,7 +139,7 @@ export function createOnlineListingIngest(config: VlmIngestConfig): ListingInges
 }
 
 async function initKit(hubUrl: string, hubToken: string) {
-  const { initModelKit } = await import('@model-hub/model-kit');
+  const { initModelKit } = await import('@bayjf/model-kit');
   return initModelKit({
     hubUrl,
     token: hubToken,
