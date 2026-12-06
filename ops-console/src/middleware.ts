@@ -3,7 +3,16 @@ import { getContext } from './server/context.js';
 import { parseSessionCookie, verifySessionToken } from './server/session.js';
 import { startNotifyScheduler } from './server/notify/index.js';
 
-const PUBLIC_PATHS = new Set(['/login', '/healthz', '/metrics']);
+// model-hub SSO legs must be reachable before a session exists: /auth/model-hub/login
+// bounces the browser to the hub, and /auth/model-hub/callback is where the session
+// is finally minted.
+const PUBLIC_PATHS = new Set([
+  '/login',
+  '/healthz',
+  '/metrics',
+  '/auth/model-hub/login',
+  '/auth/model-hub/callback',
+]);
 const PUBLIC_API_PREFIXES = ['/api/auth/login', '/api/inbound/zeus/decision-webhook'];
 
 function isPublic(pathname: string): boolean {

@@ -1,6 +1,13 @@
 ---
 import '../styles/tokens.css';
 import { APP_TITLE } from '../consts';
+import { getContext } from '../server/context';
+import { safeReturnTo } from '../server/hub-sso';
+
+// Only offer the hub button when the project token is configured; without it
+// the route 404s and the operator would hit a dead end.
+const { config } = getContext();
+const hubReturnTo = safeReturnTo(Astro.url.searchParams.get('next'));
 ---
 
 <html lang="zh-CN">
@@ -24,6 +31,14 @@ import { APP_TITLE } from '../consts';
         </label>
         <div class="error" id="login-error" role="alert" hidden></div>
         <button class="btn btn--primary" type="submit">登录</button>
+        {config.sso.enabled && (
+          <a
+            class="btn btn--hub"
+            href={`/auth/model-hub/login?returnTo=${encodeURIComponent(hubReturnTo)}`}
+          >
+            用 model-hub 账号登录
+          </a>
+        )}
         <p class="hint">本地开发：owner / operator 两个角色，密码见 <code>.env</code>。</p>
       </form>
     </div>
@@ -79,6 +94,17 @@ import { APP_TITLE } from '../consts';
         .login-wrap { padding: 0 16px; }
         .login-card { width: 100%; max-width: 360px; }
         .login-card .btn { min-height: 40px; }
+        /* Secondary action: the hub path is an alternative, not the default,
+           so it must not compete with the primary submit button. */
+        .login-card .btn--hub {
+          display: grid;
+          place-items: center;
+          text-decoration: none;
+          background: transparent;
+          color: var(--data);
+          border: 1px solid var(--steel-600, #4a5568);
+        }
+        .login-card .btn--hub:hover { border-color: var(--data); }
       }
     </style>
   </body>

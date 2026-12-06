@@ -66,6 +66,15 @@ export interface Config {
   /** Reader account for model-hub's cookie-authenticated admin cost API.
    *  An empty password disables the org cost page (it fails closed). */
   modelHub: { baseUrl: string; username: string; password: string; token: string | undefined };
+  /** model-hub SSO. Enabled only when a project token is configured; without
+   *  it the console keeps accepting local accounts and never redirects. */
+  sso: {
+    enabled: boolean;
+    clientId: string;
+    projectToken: string;
+    redirectUri: string;
+    issuer: string;
+  };
   publicBaseUrl: string;
   meetings: {
     /** Local meeting store written by zeus `npm run meeting` (JSON per meeting). */
@@ -128,6 +137,16 @@ export function loadConfig(): Config {
       token: optionalSecret('MODEL_HUB_TOKEN'),
     },
     publicBaseUrl: required('OPS_PUBLIC_BASE_URL', 'http://127.0.0.1:3022'),
+    sso: {
+      // No token means no SSO: the console must keep working on local
+      // accounts alone, so this stays a soft switch rather than a hard boot
+      // failure.
+      enabled: Boolean(process.env.MODEL_HUB_TOKEN),
+      clientId: required('MODEL_HUB_SSO_CLIENT_ID', 'commerce'),
+      projectToken: optionalSecret('MODEL_HUB_TOKEN') ?? '',
+      redirectUri: `${required('OPS_PUBLIC_BASE_URL', 'http://127.0.0.1:3022').replace(/\/+$/, '')}/auth/model-hub/callback`,
+      issuer: required('MODEL_HUB_BASE_URL', 'http://127.0.0.1:8791'),
+    },
     meetings: {
       dir: required('OPS_MEETING_DIR', './data/meetings'),
     },

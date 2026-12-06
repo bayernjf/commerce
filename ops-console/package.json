@@ -8,7 +8,7 @@
   },
   "scripts": {
     "predev": "node --experimental-strip-types --env-file-if-exists=.env scripts/verify-required-env.ts",
-    "dev": "node --env-file-if-exists=.env node_modules/astro/bin/astro.mjs dev --host 127.0.0.1 --port 3022",
+    "dev": "node --env-file-if-exists=.env ../node_modules/astro/bin/astro.mjs dev --host 127.0.0.1 --port 3022",
     "prestart": "node --experimental-strip-types --env-file-if-exists=.env scripts/verify-required-env.ts",
     "start": "node --experimental-sqlite --env-file-if-exists=.env dist/server/entry.mjs",
     "build": "astro build",
@@ -25,6 +25,7 @@
     "@astrojs/check": "^0.9.10",
     "@astrojs/node": "^11.1.9",
     "@astrojs/react": "^5.0.0",
+    "@bayjf/model-kit": "^0.5.0",
     "astro": "^7.4.5",
     "react": "^19.2.8",
     "react-dom": "^19.2.8"
