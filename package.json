@@ -36,12 +36,12 @@
     "typecheck:all": "npm run typecheck && npm run typecheck -w commerce-os && npm run typecheck -w ops-console"
   },
   "dependencies": {
+    "@bayjf/model-kit": "^0.5.1",
     "@hono/node-server": "^1.13.0",
     "hono": "^4.13.13",
     "nodemailer": "^6.9.16",
     "pg": "^8.23.1",
-    "zeus-client": "file:../zeus/packages/zeus-client",
-    "@bayjf/model-kit": "^0.5.0"
+    "zeus-client": "file:../zeus/packages/zeus-client"
   },
   "devDependencies": {
     "@types/node": "^22.10.5",
