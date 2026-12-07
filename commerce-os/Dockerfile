@@ -18,6 +18,8 @@ COPY --from=zeusclient ./ /zeus/packages/zeus-client/
 COPY --from=modelkit ./ /model-hub/packages/model-kit/
 
 COPY package.json package-lock.json* ./
+# Scope override: npmmirror lags on newly published @bayjf packages.
+COPY .npmrc .npmrc
 RUN npm install
 
 COPY tsconfig.json tsconfig.build.json ./
@@ -36,6 +38,8 @@ COPY --from=modelkit ./ /model-hub/packages/model-kit/
 # required. Postgres support requires the optional `pg` package in the
 # production image (npm install pg), not installed here.
 COPY package.json package-lock.json* ./
+# Scope override: npmmirror lags on newly published @bayjf packages.
+COPY .npmrc .npmrc
 RUN npm install --omit=dev
 
 COPY db ./db
