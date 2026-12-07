@@ -140,10 +140,22 @@ export function createOnlineListingIngest(config: VlmIngestConfig): ListingInges
 
 async function initKit(hubUrl: string, hubToken: string) {
   const { initModelKit } = await import('@bayjf/model-kit');
+  const { logger } = await import('../observability/logger.js');
   return initModelKit({
     hubUrl,
     token: hubToken,
     cachePath: process.env.COMMERCE_MODELKIT_CACHE ?? './data/modelkit-cache.json',
+    // The kit swallows report failures so billing never breaks a call. With no
+    // observer the swallow is total: a wrong feature label or a revoked token
+    // would drop the whole session's accounting with no trace. 4xx means we
+    // sent something the hub refuses, so it must read as an error, not a warning.
+    onUsageReportError: (reason: string) => {
+      const status = /HTTP (\d{3})/.exec(reason)?.[1];
+      const rejected = status !== undefined && status.startsWith('4');
+      const message = rejected ? 'usage report rejected' : 'usage report failed';
+      if (rejected) logger.error(message, { reason });
+      else logger.warn(message, { reason });
+    },
   });
 }
 
