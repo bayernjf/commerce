@@ -74,6 +74,8 @@ export interface Config {
     projectToken: string;
     redirectUri: string;
     issuer: string;
+    /** Browser-reachable hub origin for the authorize redirect. */
+    publicIssuer?: string;
   };
   publicBaseUrl: string;
   meetings: {
@@ -108,7 +110,7 @@ export function loadConfig(): Config {
   }
   const cfg: Config = {
     host: required('OPS_HOST', '127.0.0.1'),
-    port: intEnv('OPS_PORT', 3022),
+    port: intEnv('OPS_PORT', 3040),
     sessionSecret: requiredSecret('OPS_SESSION_SECRET'),
     authMode,
     accounts: {
@@ -136,7 +138,7 @@ export function loadConfig(): Config {
       password: process.env.MODEL_HUB_ADMIN_PASSWORD ?? '',
       token: optionalSecret('MODEL_HUB_TOKEN'),
     },
-    publicBaseUrl: required('OPS_PUBLIC_BASE_URL', 'http://127.0.0.1:3022'),
+    publicBaseUrl: required('OPS_PUBLIC_BASE_URL', 'http://127.0.0.1:3040'),
     sso: {
       // No token means no SSO: the console must keep working on local
       // accounts alone, so this stays a soft switch rather than a hard boot
@@ -144,15 +146,19 @@ export function loadConfig(): Config {
       enabled: Boolean(process.env.MODEL_HUB_TOKEN),
       clientId: required('MODEL_HUB_SSO_CLIENT_ID', 'commerce'),
       projectToken: optionalSecret('MODEL_HUB_TOKEN') ?? '',
-      redirectUri: `${required('OPS_PUBLIC_BASE_URL', 'http://127.0.0.1:3022').replace(/\/+$/, '')}/auth/model-hub/callback`,
+      redirectUri: `${required('OPS_PUBLIC_BASE_URL', 'http://127.0.0.1:3040').replace(/\/+$/, '')}/auth/model-hub/callback`,
       issuer: required('MODEL_HUB_BASE_URL', 'http://127.0.0.1:8791'),
+      publicIssuer: required(
+        'MODEL_HUB_PUBLIC_URL',
+        required('MODEL_HUB_BASE_URL', 'http://127.0.0.1:8791'),
+      ),
     },
     meetings: {
       dir: required('OPS_MEETING_DIR', './data/meetings'),
     },
     notify: {
       enabled: boolEnv('OPS_NOTIFY_ENABLED', true),
-      webhookUrl: required('OPS_NOTIFY_WEBHOOK_URL', 'http://127.0.0.1:3023/hook'),
+      webhookUrl: required('OPS_NOTIFY_WEBHOOK_URL', 'http://127.0.0.1:3041/hook'),
       pollMs: intEnv('OPS_NOTIFY_POLL_MS', 5000),
       listRefreshMs: intEnv('OPS_NOTIFY_LIST_REFRESH_MS', 20000),
       escalationMinutes: intEnv('OPS_NOTIFY_ESCALATION_MINUTES', 15),

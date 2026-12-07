@@ -21,9 +21,9 @@ interface StatePayload {
   returnTo: string;
 }
 
-export function createHubSsoClient(config: Config) {
+export function createHubSsoClient(config: Config, issuer = config.sso.issuer) {
   return createSsoClient({
-    hubUrl: config.sso.issuer,
+    hubUrl: issuer,
     projectToken: config.sso.projectToken,
     selfSlug: config.sso.clientId,
     redirectUri: config.sso.redirectUri,
@@ -65,7 +65,10 @@ export function beginHubLogin(
     exp: Date.now() + STATE_TTL_MS,
     returnTo: safeReturnTo(returnTo),
   };
-  const authorizeUrl = createHubSsoClient(config).authorizeUrl(state, {
+  const authorizeUrl = createHubSsoClient(
+    config,
+    config.sso.publicIssuer ?? config.sso.issuer,
+  ).authorizeUrl(state, {
     codeChallenge: pkce.challenge,
   });
   return { authorizeUrl, stateCookie: encodeState(payload) };
