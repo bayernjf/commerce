@@ -26,6 +26,9 @@ services:
       COMMERCE_SQLITE_PATH: /data/commerce-os.db
       COMMERCE_HOST: 0.0.0.0
       COMMERCE_PORT: "8787"
+      # VLM listing ingest 走 hub。容器内的 127.0.0.1 是它自己，必须用服务名；
+      # 这里显式钉住，避免 .env 里的宿主视角地址被带进来。
+      MODEL_HUB_URL: http://model-hub:8791
       # Fail safe: the human Swagger UI is dev/admin-only. Even if .env leaks
       # COMMERCE_DOCS_ENABLED=true, the production-shaped stack keeps it off;
       # docker-compose.local.yml re-enables it explicitly for loopback dev.
@@ -34,7 +37,7 @@ services:
       - commerce-data:/data
     ports:
       # Loopback only; the reverse proxy exposes 80/443 publicly.
-      - "127.0.0.1:8787:8787"
+      - "127.0.0.1:3046:8787"
     networks: [default, tier0-net]
     restart: unless-stopped
     healthcheck:
