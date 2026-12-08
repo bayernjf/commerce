@@ -12,6 +12,10 @@ import type { ContentClient } from './content/types.js';
 import { CustomerService } from './customer-service/customer-service.js';
 import { DashboardService } from './dashboard/dashboard-service.js';
 import { ContentReadModel } from './content/content-read-model.js';
+import { BrandAssetService } from './content/brand-assets.js';
+import { ContentPlanService } from './content/content-plan.js';
+import { ContentPerformanceService } from './content/content-performance.js';
+import { ContentCostService } from './content/content-costs.js';
 import { PublishingService } from './publishing/publishing-service.js';
 import { OfflineListingIngest, type ListingIngestPort } from './publishing/listing-ingest.js';
 import type { DecisionPort } from './decision/types.js';
@@ -35,6 +39,10 @@ export interface CommerceServices {
   customerService: CustomerService;
   dashboard: DashboardService;
   contentReadModel: ContentReadModel;
+  brandAssets: BrandAssetService;
+  contentPlans: ContentPlanService;
+  contentPerformance: ContentPerformanceService;
+  contentCosts: ContentCostService;
   payments: PaymentRegistry;
   storefrontCatalog: StorefrontCatalogService;
   storefrontCarts: CartService;
@@ -61,6 +69,13 @@ export function createServices(
   const fulfillment = new FulfillmentService(driver, resolvedRegistry, accounts);
   const aftersales = new AftersaleService(driver, eventLog, decisions, resolvedRegistry, accounts, orders);
   const contentClient = content ?? new StubContentClient();
+  // G7 content operations. All four land on `commerce_events`; there is no
+  // schema for them and therefore no migration, matching how the rest of
+  // commerce-os stores facts.
+  const brandAssets = new BrandAssetService(eventLog);
+  const contentPlans = new ContentPlanService(eventLog);
+  const contentPerformance = new ContentPerformanceService(eventLog);
+  const contentCosts = new ContentCostService(eventLog);
   const publishing = new PublishingService(
     eventLog,
     decisions,
@@ -69,6 +84,8 @@ export function createServices(
     products,
     contentClient,
     ingest ?? new OfflineListingIngest(),
+    brandAssets,
+    contentPlans,
   );
   const customerService = new CustomerService(driver, decisions, orders);
   const dashboard = new DashboardService(driver, eventLog);
@@ -92,6 +109,10 @@ export function createServices(
     customerService,
     dashboard,
     contentReadModel,
+    brandAssets,
+    contentPlans,
+    contentPerformance,
+    contentCosts,
     payments,
     storefrontCatalog,
     storefrontCarts,
