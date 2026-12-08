@@ -1350,6 +1350,41 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
+  /api/v1/content/compliance:
+    post:
+      tags: [content]
+      summary: Precheck one piece of copy against platform format rules
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [body]
+              properties:
+                body: { type: string }
+                title: { type: string }
+                platform: { type: string, enum: [douyin, xiaohongshu, wechat, custom] }
+                channel: { type: string, description: Used only when platform is absent. }
+                extraBanned:
+                  type: array
+                  items: { type: string }
+      responses:
+        '200':
+          description: |
+            Deterministic result. Banned words are checked in the body first,
+            then the title; a missing required hashtag and an over-tagged body
+            are separate violations. Never blocks the caller's own publish.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [compliance]
+                properties:
+                  compliance:
+                    $ref: '#/components/schemas/ComplianceResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
   /api/v1/content/roi:
     get:
       tags: [content]
@@ -1564,6 +1599,28 @@ components:
         roi:
           type: [number, 'null']
         currencyMismatch: { type: boolean }
+    ComplianceResult:
+      type: object
+      required: [platform, passed, violations]
+      properties:
+        platform: { type: string, enum: [douyin, xiaohongshu, wechat, custom] }
+        passed: { type: boolean }
+        violations:
+          type: array
+          items:
+            type: object
+            required: [type, rule, suggest]
+            properties:
+              type: { type: string, enum: [banned, length, hashtag] }
+              rule: { type: string }
+              field: { type: string, enum: [title, body] }
+              match: { type: string }
+              span:
+                type: array
+                items: { type: integer }
+                minItems: 2
+                maxItems: 2
+              suggest: { type: string }
     ErrorBody:
       type: object
       required: [error]

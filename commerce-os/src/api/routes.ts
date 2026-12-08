@@ -6,6 +6,7 @@ import { issueCartToken, verifyCartToken } from '../storefront/cart-token.js';
 import { authorizeServiceCredential, verifyServiceCredential } from '../auth/service-identity.js';
 import { clientAddress, createFixedWindowLimiter } from './rate-limit.js';
 import { ContentRoiReadModel } from '../content/content-roi.js';
+import { checkCopy, platformForChannel, type PlatformId } from '../content/compliance.js';
 
 /** Anonymous cart creation: 20 carts per minute per client address. */
 export const CART_CREATE_RATE_LIMIT = { limit: 20, windowMs: 60_000 } as const;
@@ -433,6 +434,25 @@ export function registerHttpRoutes(
   app.delete('/api/v1/content/brand-assets/:id', async (c) => {
     await services.brandAssets.remove(c.req.param('id'));
     return c.json({ removed: c.req.param('id') });
+  });
+
+  app.post('/api/v1/content/compliance', async (c) => {
+    const body = await c.req.json();
+    // An explicit platform wins; a channel is mapped to its platform; neither
+    // means `custom`, which is permissive on purpose.
+    const platform: PlatformId =
+      typeof body.platform === 'string'
+        ? (body.platform as PlatformId)
+        : platformForChannel(typeof body.channel === 'string' ? body.channel : '');
+    const result = checkCopy({
+      platform,
+      ...(typeof body.title === 'string' ? { title: body.title } : {}),
+      body: typeof body.body === 'string' ? body.body : '',
+      ...(Array.isArray(body.extraBanned)
+        ? { extraBanned: body.extraBanned.filter((w: unknown): w is string => typeof w === 'string') }
+        : {}),
+    });
+    return c.json({ compliance: result });
   });
 
   app.get('/api/v1/content/roi', async (c) => {
