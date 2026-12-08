@@ -6,7 +6,13 @@ import { SqliteDriver } from '../src/storage/sqlite/sqlite-driver.js';
 import { migrateUp } from '../src/storage/migrate.js';
 import { ZeusDecisionClient } from '../src/decision/zeus-decision-client.js';
 import { ContentRoiReadModel } from '../src/content/content-roi.js';
-import { checkCopy, platformForChannel, PLATFORM_SPECS, AD_LAW_BANNED_WORDS } from '../src/content/compliance.js';
+import {
+  checkCopy,
+  complianceArtifact,
+  platformForChannel,
+  PLATFORM_SPECS,
+  AD_LAW_BANNED_WORDS,
+} from '../src/content/compliance.js';
 import type { ContentClient, ContentRequest, ContentCandidate } from '../src/content/types.js';
 
 /**
@@ -554,7 +560,7 @@ describe('G8 copy compliance', () => {
   });
 
   it('counts an over-tagged body as one violation, not one per tag', () => {
-    const tags = Array.from({ length: PLATFORM_SPECS.douyin.hashtagMax + 1 }, (_, i) => `#t${i}`).join(' ');
+    const tags = Array.from({ length: PLATFORM_SPECS.douyin.hashtag.max + 1 }, (_, i) => `#t${i}`).join(' ');
     const result = checkCopy({ platform: 'douyin', body: `正文 ${tags}` });
     const hashtag = result.violations.filter((v) => v.type === 'hashtag');
     expect(hashtag).toHaveLength(1);
@@ -566,6 +572,92 @@ describe('G8 copy compliance', () => {
     expect(platformForChannel('xiaohongshu-official')).toBe('xiaohongshu');
     expect(platformForChannel('wechat-mp')).toBe('wechat');
     expect(platformForChannel('sandbox-unknown')).toBe('custom');
+  });
+
+  // The five below mirror agent-world's own `platforms.test.ts` cases one for
+  // one; the acceptance report relies on this correspondence, so keep them.
+  it('ships all seven platform profiles with the source specs', () => {
+    const ids = ['taobao', 'xiaohongshu', 'douyin', 'wechat', 'bilibili', 'zhihu', 'custom'] as const;
+    for (const id of ids) {
+      const spec = PLATFORM_SPECS[id];
+      expect(spec.id).toBe(id);
+      expect(spec.label.length).toBeGreaterThan(0);
+      expect(spec.titleMax).toBeGreaterThan(0);
+      expect(spec.bodyMax).toBeGreaterThan(0);
+    }
+    // Spot-check values that are easy to drift on.
+    expect(PLATFORM_SPECS.taobao.titleMax).toBe(60);
+    expect(PLATFORM_SPECS.zhihu.bodyMax).toBe(5000);
+    expect(PLATFORM_SPECS.bilibili.hashtag.max).toBe(10);
+    expect(PLATFORM_SPECS.taobao.bannedWords).toContain('包邮');
+  });
+
+  it('passes clean copy through untouched and reports the metrics', () => {
+    const result = checkCopy({ platform: 'douyin', title: '干净的标题', body: '干净的正文 #好物' });
+    expect(result.passed).toBe(true);
+    expect(result.violations).toEqual([]);
+    expect(result.sanitized).toBe(result.original);
+    expect(result.metrics).toMatchObject({
+      titleLength: 5,
+      titleMax: 55,
+      bodyLength: 9,
+      bodyMax: 500,
+      hashtagCount: 1,
+      hashtagMax: 8,
+    });
+  });
+
+  it('suggests the canned replacement rather than only naming the term', () => {
+    const result = checkCopy({ platform: 'xiaohongshu', body: '这是最好的选择 #好物' });
+    const hit = result.violations.find((v) => v.match === '最好');
+    expect(hit?.suggest).toBe('优秀');
+    // Every baseline term carries a canned replacement; only caller-supplied
+    // terms fall back to the generic sentence.
+    const rare = checkCopy({ platform: 'xiaohongshu', body: '极品好货 #好物' });
+    expect(rare.violations.find((v) => v.match === '极品')?.suggest).toBe('精品');
+    const own = checkCopy({ platform: 'xiaohongshu', body: '自家词好货 #好物', extraBanned: ['自家词'] });
+    expect(own.violations.find((v) => v.match === '自家词')?.suggest).toBe('删除或替换「自家词」');
+  });
+
+  it('auto-fixes the body in place', () => {
+    const result = checkCopy({ platform: 'xiaohongshu', body: '这是最好的产品 #好物' });
+    expect(result.sanitized).toBe('这是优秀的产品 #好物');
+    // The violation list still describes the original text.
+    expect(result.violations.some((v) => v.match === '最好')).toBe(true);
+  });
+
+  it('fixes overlapping hits in one pass and leaves no broken characters', () => {
+    // 「第一品牌」 and 「第一」 start at the same offset: the longer term must win,
+    // or the rewrite cuts a fragment out of itself.
+    const result = checkCopy({ platform: 'custom', body: '第一品牌好物' });
+    expect(result.sanitized).toBe('知名品牌好物');
+    expect(result.sanitized.includes('品牌品牌')).toBe(false);
+    expect(result.violations.filter((v) => v.field === 'body').length).toBeGreaterThan(1);
+  });
+
+  it('never applies title spans to the body', () => {
+    const result = checkCopy({
+      platform: 'custom',
+      title: '国家级好物',
+      body: '干净的正文',
+    });
+    expect(result.sanitized).toBe('干净的正文');
+    expect(result.sanitized.includes('领先好物')).toBe(false);
+  });
+
+  it('accepts caller terms as the source string form', () => {
+    const result = checkCopy({ body: '含自家禁词一与自家禁词二', extraBanned: '自家禁词一, 自家禁词二' });
+    expect(result.violations.filter((v) => v.type === 'banned').map((v) => v.match)).toEqual([
+      '自家禁词一',
+      '自家禁词二',
+    ]);
+  });
+
+  it('projects the artifact shape downstream nodes consume', () => {
+    const result = checkCopy({ platform: 'douyin', title: '国家级好物', body: '这是全网最低 #tag' });
+    const artifact = complianceArtifact(result);
+    expect(Object.keys(artifact).sort()).toEqual(['original', 'passed', 'sanitized', 'violations']);
+    expect(artifact.passed).toBe(false);
   });
 
   it('carries the exact baseline terms from the source, not an approximation', () => {
