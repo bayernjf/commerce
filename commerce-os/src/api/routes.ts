@@ -5,6 +5,7 @@ import type { AlertKind, AlertReporter } from '../observability/alerts.js';
 import { issueCartToken, verifyCartToken } from '../storefront/cart-token.js';
 import { authorizeServiceCredential, verifyServiceCredential } from '../auth/service-identity.js';
 import { clientAddress, createFixedWindowLimiter } from './rate-limit.js';
+import { ContentRoiReadModel } from '../content/content-roi.js';
 
 /** Anonymous cart creation: 20 carts per minute per client address. */
 export const CART_CREATE_RATE_LIMIT = { limit: 20, windowMs: 60_000 } as const;
@@ -315,6 +316,128 @@ export function registerHttpRoutes(
     if (!body.approver) throw new CommerceError('VALIDATION_FAILED', 'approver is required');
     const result = await services.publishing.rejectListing(c.req.param('decisionId'), body.approver, body.comment);
     return c.json({ result });
+  });
+
+  // ---- Content operations (G7) ------------------------------------------
+  // Registered before `/api/v1/content/:id`: Hono matches in declaration
+  // order, so these literal segments must win over the id pattern or
+  // `GET /content/roi` would be read as a content id.
+  app.post('/api/v1/content/plan', async (c) => {
+    const body = await c.req.json();
+    const slot = await services.contentPlans.schedule({
+      productId: String(body.productId ?? '').trim(),
+      channel: String(body.channel ?? '').trim(),
+      contentType: body.contentType,
+      scheduledAt: String(body.scheduledAt ?? '').trim(),
+      ...(typeof body.title === 'string' ? { title: body.title } : {}),
+      ...(typeof body.note === 'string' ? { note: body.note } : {}),
+    });
+    return c.json({ plan: slot }, 201);
+  });
+  app.get('/api/v1/content/plan', async (c) => {
+    const channel = c.req.query('channel');
+    const status = c.req.query('status');
+    const slots = await services.contentPlans.list({
+      ...(channel ? { channel } : {}),
+      ...(status ? { status: status as 'scheduled' | 'consumed' | 'cancelled' } : {}),
+    });
+    return c.json({ plan: slots });
+  });
+  app.get('/api/v1/content/plan/due', async (c) => {
+    return c.json({ plan: await services.contentPlans.due() });
+  });
+  app.post('/api/v1/content/plan/:id/consume', async (c) => {
+    const body = await c.req.json();
+    const slot = await services.contentPlans.consume(c.req.param('id'), String(body.contentId ?? '').trim());
+    return c.json({ plan: slot });
+  });
+  app.post('/api/v1/content/plan/:id/cancel', async (c) => {
+    const body = await c.req.json().catch(() => ({}) as { reason?: string });
+    const slot = await services.contentPlans.cancel(c.req.param('id'), typeof body.reason === 'string' ? body.reason : undefined);
+    return c.json({ plan: slot });
+  });
+
+  app.post('/api/v1/content/metrics', async (c) => {
+    const body = await c.req.json();
+    const metric = await services.contentPerformance.record({
+      contentId: String(body.contentId ?? '').trim(),
+      productId: String(body.productId ?? '').trim(),
+      channel: String(body.channel ?? '').trim(),
+      ...(typeof body.recordedAt === 'string' ? { recordedAt: body.recordedAt } : {}),
+      ...(typeof body.impressions === 'number' ? { impressions: body.impressions } : {}),
+      ...(typeof body.clicks === 'number' ? { clicks: body.clicks } : {}),
+      ...(typeof body.conversions === 'number' ? { conversions: body.conversions } : {}),
+      ...(typeof body.gmv === 'number' ? { gmv: body.gmv } : {}),
+      ...(typeof body.adSpend === 'number' ? { adSpend: body.adSpend } : {}),
+      ...(typeof body.currency === 'string' ? { currency: body.currency } : {}),
+    });
+    return c.json({ metric }, 201);
+  });
+  app.get('/api/v1/content/metrics', async (c) => {
+    const channel = c.req.query('channel');
+    const contentId = c.req.query('contentId');
+    const filter = {
+      ...(channel ? { channel } : {}),
+      ...(contentId ? { contentId } : {}),
+    };
+    return c.json({
+      metrics: await services.contentPerformance.list(filter),
+      summary: await services.contentPerformance.summarizeByChannel(),
+    });
+  });
+
+  app.post('/api/v1/content/costs', async (c) => {
+    const body = await c.req.json();
+    const cost = await services.contentCosts.record({
+      contentId: String(body.contentId ?? '').trim(),
+      productId: String(body.productId ?? '').trim(),
+      channel: String(body.channel ?? '').trim(),
+      costAmount: body.costAmount,
+      ...(typeof body.currency === 'string' ? { currency: body.currency } : {}),
+      ...(typeof body.capturedAt === 'string' ? { capturedAt: body.capturedAt } : {}),
+      ...(typeof body.note === 'string' ? { note: body.note } : {}),
+    });
+    return c.json({ cost }, 201);
+  });
+  app.get('/api/v1/content/costs', async (c) => {
+    const channel = c.req.query('channel');
+    const contentId = c.req.query('contentId');
+    const filter = {
+      ...(channel ? { channel } : {}),
+      ...(contentId ? { contentId } : {}),
+    };
+    return c.json({ costs: await services.contentCosts.list(filter), totals: await services.contentCosts.byContent() });
+  });
+
+  app.get('/api/v1/content/brand-assets', async (c) => {
+    const channel = c.req.query('channel');
+    const type = c.req.query('type');
+    return c.json({
+      assets: await services.brandAssets.list({
+        ...(channel ? { channel } : {}),
+        ...(type ? { type: type as 'logo' | 'palette' | 'tone' | 'banned_word' | 'reference' } : {}),
+      }),
+    });
+  });
+  app.post('/api/v1/content/brand-assets', async (c) => {
+    const body = await c.req.json();
+    const asset = await services.brandAssets.add({
+      type: body.type,
+      label: String(body.label ?? '').trim(),
+      ...(typeof body.channel === 'string' ? { channel: body.channel } : {}),
+      ...(typeof body.uri === 'string' ? { uri: body.uri } : {}),
+      ...(Array.isArray(body.tags) ? { tags: body.tags.filter((t: unknown): t is string => typeof t === 'string') } : {}),
+    });
+    return c.json({ asset }, 201);
+  });
+  app.delete('/api/v1/content/brand-assets/:id', async (c) => {
+    await services.brandAssets.remove(c.req.param('id'));
+    return c.json({ removed: c.req.param('id') });
+  });
+
+  app.get('/api/v1/content/roi', async (c) => {
+    const roi = new ContentRoiReadModel(services.contentPerformance, services.contentCosts);
+    return c.json({ rows: await roi.rows(), summary: await roi.summarizeByChannel() });
   });
 
   // ---- Published content (read-only projection) --------------------------

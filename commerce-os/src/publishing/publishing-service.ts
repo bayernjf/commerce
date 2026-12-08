@@ -6,6 +6,8 @@ import type { ChannelAccountService } from '../channel/channel-account-service.j
 import type { ProductService } from '../product/product-service.js';
 import type { ContentCandidate, ContentClient } from '../content/types.js';
 import type { ListingIngestPort } from './listing-ingest.js';
+import type { BrandAssetService } from '../content/brand-assets.js';
+import type { ContentPlanService } from '../content/content-plan.js';
 
 export interface ListingSubmission {
   productId: string;
@@ -45,6 +47,15 @@ export class PublishingService {
     private readonly content: ContentClient,
     /** Listing ingest (T-M9-01/J1). Absent = no image/URL listing extraction. */
     private readonly ingest?: ListingIngestPort,
+    /**
+     * G7: brand asset library. When present, its banned words and brand words
+     * are folded into every content request as defaults; explicit caller
+     * constraints still win by union, so a request can tighten but not weaken
+     * the brand guard.
+     */
+    private readonly brandAssets?: BrandAssetService,
+    /** G7: content schedule. A slot is consumed only after the channel publish succeeds. */
+    private readonly plans?: ContentPlanService,
   ) {}
 
   async submitListing(input: {
@@ -55,6 +66,12 @@ export class PublishingService {
     constraints?: { banned?: string[]; brand?: string[] };
     /** T-M9-01/J1: extract listing info from images/URL before content gen. */
     ingestSource?: { imageUrls?: string[]; url?: string };
+    /**
+     * G7: consume this planned slot on success. Validated before content is
+     * requested, so a stale or mismatched slot never reaches the channel; it
+     * stays scheduled if the publication fails or waits for approval.
+     */
+    planId?: string;
   }): Promise<ListingSubmission> {
     const product = await this.products.getProduct(input.productId);
     const account = await this.accounts.get(input.channelAccountId);
@@ -92,13 +109,22 @@ export class PublishingService {
       }
     }
 
-    // 2. Content candidate (stub in M3, loom content-base in M4).
+    // 2. G7: validate the planned slot (if any) before spending a content call.
+    if (input.planId !== undefined) {
+      await this.assertPlanUsable(input.planId, product.id, account.channel, input.contentType ?? 'detail');
+    }
+
+    // 3. G7: brand library supplies constraint defaults. Union, never replace:
+    // a caller can add terms but cannot drop the brand's own guard.
+    const constraints = await this.resolveConstraints(account.channel, input.constraints);
+
+    // 4. Content candidate (stub in M3, loom content-base in M4).
     const candidate = await this.content.request({
       productId: product.id,
       channel: account.channel,
       contentType: input.contentType ?? 'detail',
       inputs: { title, sellingPoints, ...(description !== undefined ? { description } : {}) },
-      ...(input.constraints ? { constraints: input.constraints } : {}),
+      ...(constraints !== undefined ? { constraints } : {}),
     });
 
     // 2. Decision: publishing is external and (by default) irreversible.
@@ -116,11 +142,24 @@ export class PublishingService {
       refType: 'product',
       refId: product.id,
       decisionId: decision.decisionId,
-      payload: { channelAccountId: account.id, channel: account.channel, contentId: candidate.id, grade: decision.grade },
+      payload: {
+        channelAccountId: account.id,
+        channel: account.channel,
+        contentId: candidate.id,
+        grade: decision.grade,
+        ...(input.planId !== undefined ? { planId: input.planId } : {}),
+      },
     });
 
     if (decision.status === 'decided') {
-      return this.executeListing(product.id, account.id, candidate.id, decision.decisionId, ingestEvidenceRefs);
+      return this.executeListing(
+        product.id,
+        account.id,
+        candidate.id,
+        decision.decisionId,
+        ingestEvidenceRefs,
+        input.planId,
+      );
     }
 
     return {
@@ -143,6 +182,7 @@ export class PublishingService {
     const productId = event.refId;
     const channelAccountId = String(event.payload.channelAccountId);
     const contentId = String(event.payload.contentId);
+    const planId = typeof event.payload.planId === 'string' ? event.payload.planId : undefined;
 
     // Recover the ingest provenance recorded at submission time so the
     // approved listing keeps the same evidence trail.
@@ -165,7 +205,7 @@ export class PublishingService {
         status: decision.status,
       });
     }
-    return this.executeListing(productId, channelAccountId, contentId, decisionId, ingestEvidenceRefs);
+    return this.executeListing(productId, channelAccountId, contentId, decisionId, ingestEvidenceRefs, planId);
   }
 
   async rejectListing(decisionId: string, approver: string, comment?: string): Promise<{ decisionId: string; status: 'rejected' }> {
@@ -179,12 +219,63 @@ export class PublishingService {
     return { decisionId, status: 'rejected' };
   }
 
+  /**
+   * G7: a planned slot must exist, still be scheduled, and describe this
+   * product on this channel as this content type. Otherwise the caller picked
+   * the wrong slot, and publishing under it would silently misattribute the
+   * output to the schedule.
+   */
+  private async assertPlanUsable(
+    planId: string,
+    productId: string,
+    channel: string,
+    contentType: ContentCandidate['contentType'],
+  ): Promise<void> {
+    if (this.plans === undefined) {
+      throw new CommerceError('VALIDATION_FAILED', 'content plans are not configured', false, { planId });
+    }
+    const slot = await this.plans.get(planId);
+    if (!slot) {
+      throw new CommerceError('NOT_FOUND', `content plan not found: ${planId}`, false, { planId });
+    }
+    if (slot.status !== 'scheduled') {
+      throw new CommerceError('CONFLICT', `content plan ${planId} is ${slot.status}`, false, {
+        planId,
+        status: slot.status,
+      });
+    }
+    if (slot.productId !== productId || slot.channel !== channel || slot.contentType !== contentType) {
+      throw new CommerceError('VALIDATION_FAILED', `content plan ${planId} does not match this listing`, false, {
+        planId,
+        planProductId: slot.productId,
+        planChannel: slot.channel,
+        planContentType: slot.contentType,
+      });
+    }
+  }
+
+  private async resolveConstraints(
+    channel: string,
+    explicit?: { banned?: string[]; brand?: string[] },
+  ): Promise<{ banned?: string[]; brand?: string[] } | undefined> {
+    const fromBrand =
+      this.brandAssets === undefined ? undefined : await this.brandAssets.constraintsFor(channel);
+    const banned = unionLists(explicit?.banned, fromBrand?.banned);
+    const brand = unionLists(explicit?.brand, fromBrand?.brand);
+    if (banned === undefined && brand === undefined) return undefined;
+    return {
+      ...(banned !== undefined ? { banned } : {}),
+      ...(brand !== undefined ? { brand } : {}),
+    };
+  }
+
   private async executeListing(
     productId: string,
     channelAccountId: string,
     contentId: string,
     decisionId: string,
     ingestEvidenceRefs?: string[],
+    planId?: string,
   ): Promise<ListingSubmission> {
     const product = await this.products.getProduct(productId);
     const account = await this.accounts.get(channelAccountId);
@@ -221,6 +312,28 @@ export class PublishingService {
       },
     });
 
+    // G7: the slot is consumed only now, after the channel actually accepted
+    // the publication. A consume conflict (slot cancelled meanwhile) must not
+    // fail an already-published listing, so it is recorded and skipped instead
+    // of thrown — the publication happened, and pretending it did not would be
+    // worse than an un-consumed slot.
+    if (planId !== undefined && this.plans !== undefined) {
+      try {
+        await this.plans.consume(planId, published.externalContentId);
+      } catch (err) {
+        await this.events.record({
+          eventType: 'content.plan.consume_skipped',
+          refType: 'content_plan',
+          refId: planId,
+          decisionId,
+          payload: {
+            contentId: published.externalContentId,
+            reason: err instanceof Error ? err.message : 'consume failed',
+          },
+        });
+      }
+    }
+
     return {
       productId,
       channelAccountId,
@@ -233,4 +346,15 @@ export class PublishingService {
       ...(ingestEvidenceRefs !== undefined ? { ingestEvidenceRefs } : {}),
     };
   }
+}
+
+/**
+ * Union of two optional string lists, de-duplicated and sorted by code point.
+ * Sorting matters: the two sources have independent insertion orders, and a
+ * constraint list that reorders between identical requests makes request
+ * diffs (and content caches keyed on them) churn for no reason.
+ */
+function unionLists(a?: string[], b?: string[]): string[] | undefined {
+  const merged = Array.from(new Set([...(a ?? []), ...(b ?? [])].filter((v) => typeof v === 'string' && v !== ''))).sort();
+  return merged.length > 0 ? merged : undefined;
 }

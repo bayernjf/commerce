@@ -972,6 +972,407 @@ paths:
                       $ref: '#/components/schemas/Content'
         '401':
           $ref: '#/components/responses/Unauthorized'
+  /api/v1/content/plan:
+    get:
+      tags: [content]
+      summary: List content plan slots
+      parameters:
+        - name: channel
+          in: query
+          schema: { type: string }
+        - name: status
+          in: query
+          schema: { type: string, enum: [scheduled, consumed, cancelled] }
+      responses:
+        '200':
+          description: Plan slots ordered by scheduled time
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [plan]
+                properties:
+                  plan:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ContentPlanSlot'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags: [content]
+      summary: Schedule one content slot
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [productId, channel, contentType, scheduledAt]
+              properties:
+                productId: { type: string }
+                channel: { type: string }
+                contentType: { type: string, enum: [detail, post, short_video_script, qa] }
+                scheduledAt: { type: string }
+                title: { type: string }
+                note: { type: string }
+      responses:
+        '201':
+          description: Slot scheduled
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [plan]
+                properties:
+                  plan:
+                    $ref: '#/components/schemas/ContentPlanSlot'
+        '400':
+          description: Invalid slot
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /api/v1/content/plan/due:
+    get:
+      tags: [content]
+      summary: Slots whose time has passed and were never sent
+      responses:
+        '200':
+          description: Overdue slots
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [plan]
+                properties:
+                  plan:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ContentPlanSlot'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /api/v1/content/plan/{id}/consume:
+    post:
+      tags: [content]
+      summary: Mark a slot as published
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [contentId]
+              properties:
+                contentId: { type: string }
+      responses:
+        '200':
+          description: Slot consumed
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [plan]
+                properties:
+                  plan:
+                    $ref: '#/components/schemas/ContentPlanSlot'
+        '400':
+          description: contentId missing
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Slot already consumed or cancelled
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+  /api/v1/content/plan/{id}/cancel:
+    post:
+      tags: [content]
+      summary: Cancel a scheduled slot
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason: { type: string }
+      responses:
+        '200':
+          description: Slot cancelled
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [plan]
+                properties:
+                  plan:
+                    $ref: '#/components/schemas/ContentPlanSlot'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Slot already consumed or cancelled
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+  /api/v1/content/metrics:
+    get:
+      tags: [content]
+      summary: List performance snapshots and the per-channel summary
+      parameters:
+        - name: channel
+          in: query
+          schema: { type: string }
+        - name: contentId
+          in: query
+          schema: { type: string }
+      responses:
+        '200':
+          description: Snapshots plus latest-per-content channel summary
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [metrics, summary]
+                properties:
+                  metrics:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ContentPerformance'
+                  summary:
+                    type: array
+                    items:
+                      type: object
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags: [content]
+      summary: Record one performance snapshot
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [contentId, productId, channel]
+              properties:
+                contentId: { type: string }
+                productId: { type: string }
+                channel: { type: string }
+                recordedAt: { type: string }
+                impressions: { type: number, minimum: 0 }
+                clicks: { type: number, minimum: 0 }
+                conversions: { type: number, minimum: 0 }
+                gmv: { type: number, minimum: 0 }
+                adSpend: { type: number, minimum: 0 }
+                currency: { type: string, default: CNY }
+      responses:
+        '201':
+          description: Snapshot recorded
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [metric]
+                properties:
+                  metric:
+                    $ref: '#/components/schemas/ContentPerformance'
+        '400':
+          description: Negative or non-finite measurement
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /api/v1/content/costs:
+    get:
+      tags: [content]
+      summary: List cost records and per-content totals
+      parameters:
+        - name: channel
+          in: query
+          schema: { type: string }
+        - name: contentId
+          in: query
+          schema: { type: string }
+      responses:
+        '200':
+          description: Cost records plus totals grouped by content and currency
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [costs, totals]
+                properties:
+                  costs:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ContentCost'
+                  totals:
+                    type: array
+                    items:
+                      type: object
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags: [content]
+      summary: Record one production cost
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [contentId, productId, channel, costAmount]
+              properties:
+                contentId: { type: string }
+                productId: { type: string }
+                channel: { type: string }
+                costAmount: { type: number, minimum: 0 }
+                currency: { type: string, default: CNY }
+                capturedAt: { type: string }
+                note: { type: string }
+      responses:
+        '201':
+          description: Cost recorded
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [cost]
+                properties:
+                  cost:
+                    $ref: '#/components/schemas/ContentCost'
+        '400':
+          description: Invalid amount or timestamp
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /api/v1/content/brand-assets:
+    get:
+      tags: [content]
+      summary: List brand assets
+      parameters:
+        - name: channel
+          in: query
+          schema: { type: string }
+        - name: type
+          in: query
+          schema: { type: string, enum: [logo, palette, tone, banned_word, reference] }
+      responses:
+        '200':
+          description: Brand assets
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [assets]
+                properties:
+                  assets:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/BrandAsset'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags: [content]
+      summary: Add one brand asset
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [type, label]
+              properties:
+                type: { type: string, enum: [logo, palette, tone, banned_word, reference] }
+                label: { type: string }
+                channel: { type: string }
+                uri: { type: string }
+                tags:
+                  type: array
+                  items: { type: string }
+      responses:
+        '201':
+          description: Asset added
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [asset]
+                properties:
+                  asset:
+                    $ref: '#/components/schemas/BrandAsset'
+        '400':
+          description: Unknown type or blank label
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /api/v1/content/brand-assets/{id}:
+    delete:
+      tags: [content]
+      summary: Remove one brand asset
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      responses:
+        '200':
+          description: Asset removed
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [removed]
+                properties:
+                  removed: { type: string }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/content/roi:
+    get:
+      tags: [content]
+      summary: Cost-versus-return report per content and per channel
+      responses:
+        '200':
+          description: ROI rows and channel rollup
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [rows, summary]
+                properties:
+                  rows:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ContentRoiRow'
+                  summary:
+                    type: array
+                    items:
+                      type: object
+        '401':
+          $ref: '#/components/responses/Unauthorized'
   /api/v1/content/{id}:
     get:
       tags: [content]
@@ -1089,6 +1490,80 @@ components:
             $ref: '#/components/schemas/ErrorBody'
 
   schemas:
+    ContentPlanSlot:
+      type: object
+      required: [id, productId, channel, contentType, scheduledAt, status, createdAt, updatedAt]
+      properties:
+        id: { type: string }
+        productId: { type: string }
+        channel: { type: string }
+        contentType: { type: string, enum: [detail, post, short_video_script, qa] }
+        title: { type: string }
+        scheduledAt: { type: string }
+        status: { type: string, enum: [scheduled, consumed, cancelled] }
+        contentId: { type: string }
+        consumedAt: { type: string }
+        note: { type: string }
+        createdAt: { type: string }
+        updatedAt: { type: string }
+    ContentPerformance:
+      type: object
+      required: [id, contentId, productId, channel, impressions, clicks, conversions, gmv, adSpend, currency, recordedAt]
+      properties:
+        id: { type: string }
+        contentId: { type: string }
+        productId: { type: string }
+        channel: { type: string }
+        impressions: { type: number }
+        clicks: { type: number }
+        conversions: { type: number }
+        gmv: { type: number }
+        adSpend: { type: number }
+        currency: { type: string }
+        recordedAt: { type: string }
+    ContentCost:
+      type: object
+      required: [id, contentId, productId, channel, costAmount, currency, capturedAt]
+      properties:
+        id: { type: string }
+        contentId: { type: string }
+        productId: { type: string }
+        channel: { type: string }
+        costAmount: { type: number }
+        currency: { type: string }
+        capturedAt: { type: string }
+        note: { type: string }
+    BrandAsset:
+      type: object
+      required: [id, type, label, uri, tags, createdAt]
+      properties:
+        id: { type: string }
+        type: { type: string, enum: [logo, palette, tone, banned_word, reference] }
+        label: { type: string }
+        uri: { type: string }
+        tags:
+          type: array
+          items: { type: string }
+        channel: { type: string }
+        createdAt: { type: string }
+    ContentRoiRow:
+      type: object
+      required: [contentId, productId, channel, currency, gmv, adSpend, productionCost, netContribution, roi, currencyMismatch]
+      properties:
+        contentId: { type: string }
+        productId: { type: string }
+        channel: { type: string }
+        currency: { type: string }
+        impressions: { type: number }
+        clicks: { type: number }
+        conversions: { type: number }
+        gmv: { type: number }
+        adSpend: { type: number }
+        productionCost: { type: number }
+        netContribution: { type: number }
+        roi:
+          type: [number, 'null']
+        currencyMismatch: { type: boolean }
     ErrorBody:
       type: object
       required: [error]
