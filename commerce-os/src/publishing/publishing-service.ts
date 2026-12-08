@@ -8,6 +8,7 @@ import type { ContentCandidate, ContentClient } from '../content/types.js';
 import type { ListingIngestPort } from './listing-ingest.js';
 import type { BrandAssetService } from '../content/brand-assets.js';
 import type { ContentPlanService } from '../content/content-plan.js';
+import { checkCopy, platformForChannel } from '../content/compliance.js';
 
 export interface ListingSubmission {
   productId: string;
@@ -125,6 +126,32 @@ export class PublishingService {
       contentType: input.contentType ?? 'detail',
       inputs: { title, sellingPoints, ...(description !== undefined ? { description } : {}) },
       ...(constraints !== undefined ? { constraints } : {}),
+    });
+
+    // 4.5 G8: copy precheck. Recorded, not enforced: the channel is the
+    // authority on its own format rules, and a local rule that blocks a
+    // publish would be a second, silently-differing gate. The audit entry lets
+    // an operator see that a piece went out over length or carrying a banned
+    // term, which is what the check is actually for.
+    const platform = platformForChannel(account.channel);
+    const compliance = checkCopy({
+      platform,
+      title: candidate.body.title,
+      body: candidate.body.text,
+      ...(constraints?.banned !== undefined ? { extraBanned: constraints.banned } : {}),
+    });
+    await this.events.record({
+      eventType: 'content.compliance.checked',
+      refType: 'product',
+      refId: product.id,
+      payload: {
+        channel: account.channel,
+        platform,
+        contentId: candidate.id,
+        passed: compliance.passed,
+        violationCount: compliance.violations.length,
+        violationTypes: Array.from(new Set(compliance.violations.map((v) => v.type))),
+      },
     });
 
     // 2. Decision: publishing is external and (by default) irreversible.

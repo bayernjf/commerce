@@ -6,6 +6,7 @@ import { SqliteDriver } from '../src/storage/sqlite/sqlite-driver.js';
 import { migrateUp } from '../src/storage/migrate.js';
 import { ZeusDecisionClient } from '../src/decision/zeus-decision-client.js';
 import { ContentRoiReadModel } from '../src/content/content-roi.js';
+import { checkCopy, platformForChannel, PLATFORM_SPECS, AD_LAW_BANNED_WORDS } from '../src/content/compliance.js';
 import type { ContentClient, ContentRequest, ContentCandidate } from '../src/content/types.js';
 
 /**
@@ -23,6 +24,8 @@ class RecordingContentClient implements ContentClient {
   readonly source = 'stub' as const;
   requests: ContentRequest[] = [];
 
+  constructor(private readonly body: { title: string; text: string } = { title: 'title', text: 'text' }) {}
+
   async request(input: ContentRequest): Promise<ContentCandidate> {
     this.requests.push(input);
     return {
@@ -30,7 +33,7 @@ class RecordingContentClient implements ContentClient {
       productId: input.productId,
       channel: input.channel,
       contentType: input.contentType,
-      body: { title: 'title', text: 'text' },
+      body: this.body,
       status: 'pending_review',
       evidenceRefs: [],
       source: 'stub',
@@ -514,5 +517,119 @@ describe('G7 migration footprint', () => {
     }
     expect(names).toContain('commerce_events');
     await driver.close();
+  });
+});
+
+describe('G8 copy compliance', () => {
+  it('flags advertising-law terms in body and title with their offsets', () => {
+    const result = checkCopy({ platform: 'douyin', title: '国家级好物', body: '这是全网最低的价格 #好物' });
+    const banned = result.violations.filter((v) => v.type === 'banned');
+    expect(banned.map((v) => v.match)).toEqual(['全网最低', '国家级']);
+    expect(banned[0]).toMatchObject({ field: 'body', rule: '广告法极限词', span: [2, 6] });
+    expect(banned[1]).toMatchObject({ field: 'title', rule: '广告法极限词', span: [0, 3] });
+    expect(result.passed).toBe(false);
+  });
+
+  it('separates platform-specific terms from the national baseline', () => {
+    const result = checkCopy({ platform: 'douyin', body: '加微信详聊 #好物' });
+    expect(result.violations[0]).toMatchObject({ type: 'banned', match: '微信', rule: '平台违禁词' });
+  });
+
+  it('applies the platform length ceiling and the caller terms', () => {
+    const longTitle = 'x'.repeat(PLATFORM_SPECS.xiaohongshu.titleMax + 1);
+    const result = checkCopy({ platform: 'xiaohongshu', title: longTitle, body: '正文 #tag', extraBanned: ['自家禁词'] });
+    expect(result.violations.some((v) => v.rule === '标题超长')).toBe(true);
+
+    const withExtra = checkCopy({ body: '这里提到自家禁词', extraBanned: ['自家禁词'] });
+    expect(withExtra.violations[0]).toMatchObject({ type: 'banned', match: '自家禁词' });
+  });
+
+  it('requires a hashtag where the platform requires one, and never complains on wechat', () => {
+    const missing = checkCopy({ platform: 'douyin', body: '没有标签的正文' });
+    expect(missing.violations.some((v) => v.rule === '缺少话题标签')).toBe(true);
+
+    const wechat = checkCopy({ platform: 'wechat', body: '没有标签的正文' });
+    expect(wechat.passed).toBe(true);
+    expect(wechat.violations).toEqual([]);
+  });
+
+  it('counts an over-tagged body as one violation, not one per tag', () => {
+    const tags = Array.from({ length: PLATFORM_SPECS.douyin.hashtagMax + 1 }, (_, i) => `#t${i}`).join(' ');
+    const result = checkCopy({ platform: 'douyin', body: `正文 ${tags}` });
+    const hashtag = result.violations.filter((v) => v.type === 'hashtag');
+    expect(hashtag).toHaveLength(1);
+    expect(hashtag[0]!.rule).toBe('话题标签超量');
+  });
+
+  it('maps channels to platforms and falls back to custom', () => {
+    expect(platformForChannel('sandbox-douyin')).toBe('douyin');
+    expect(platformForChannel('xiaohongshu-official')).toBe('xiaohongshu');
+    expect(platformForChannel('wechat-mp')).toBe('wechat');
+    expect(platformForChannel('sandbox-unknown')).toBe('custom');
+  });
+
+  it('carries the exact baseline terms from the source, not an approximation', () => {
+    expect(AD_LAW_BANNED_WORDS).toHaveLength(38);
+    expect(AD_LAW_BANNED_WORDS).toContain('国家级');
+    expect(AD_LAW_BANNED_WORDS).toContain('中国名牌');
+    // A term that was never in the baseline must not silently appear.
+    expect(AD_LAW_BANNED_WORDS).not.toContain('包治百病');
+  });
+});
+
+describe('G8 compliance in the publish path', () => {
+  let h: TestHarness;
+  let driver: SqliteDriver;
+  let client: RecordingContentClient;
+
+  beforeEach(async () => {
+    h = await setupHarness();
+    driver = new SqliteDriver(':memory:');
+    await migrateUp(driver);
+    // A body that fails the precheck, to prove the result is recorded.
+    client = new RecordingContentClient({ title: '国家级好物', text: '这是全网最低的价格，且没有任何话题标签' });
+    const decisions = new ZeusDecisionClient({ baseUrl: h.zeus.url, token: h.zeus.token });
+    h.services = createServices(driver, decisions, undefined, client);
+  });
+  afterEach(async () => {
+    await driver.close();
+    await teardownHarness(h);
+  });
+
+  it('records the precheck result but does not block the publish', async () => {
+    const account = await h.services.accounts.create({ channel: 'sandbox-douyin', displayName: 'shop' });
+    const product = await h.services.products.createProduct({
+      title: 'Demo',
+      channelAccountId: account.id,
+      skus: [{ skuCode: 'SKU-1', specs: {}, price: 100, currency: 'CNY' }],
+    });
+
+    const submitted = await h.services.publishing.submitListing({
+      productId: product.id,
+      channelAccountId: account.id,
+    });
+
+    // Not blocked: it still reaches the approval gate.
+    expect(submitted.status).toBe('awaiting_approval');
+
+    const checked = await h.services.events.list({ eventType: 'content.compliance.checked' });
+    expect(checked).toHaveLength(1);
+    expect(checked[0]?.payload).toMatchObject({ platform: 'douyin', passed: false });
+    expect(Number(checked[0]?.payload.violationCount)).toBeGreaterThan(0);
+    expect(checked[0]?.payload.violationTypes).toContain('banned');
+  });
+
+  it('serves the precheck over http for a channel or an explicit platform', async () => {
+    const app = createApp({ services: h.services });
+    const res = await app.request('/api/v1/content/compliance', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ channel: 'sandbox-douyin', body: '国家级好物 #tag' }),
+    });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { compliance: { platform: string; passed: boolean; violations: unknown[] } };
+    expect(body.compliance.platform).toBe('douyin');
+    expect(body.compliance.passed).toBe(false);
+    expect(body.compliance.violations).toHaveLength(1);
   });
 });
