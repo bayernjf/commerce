@@ -17,7 +17,10 @@ export type CommerceErrorCode =
   | 'CONFLICT'
   | 'VLM_NO_IMAGE'
   | 'VLM_BAD_PAYLOAD'
-  | 'VLM_UNAVAILABLE';
+  | 'VLM_UNAVAILABLE'
+  | 'RPA_PLATFORM_UNKNOWN'
+  | 'RPA_COLLECT_FAILED'
+  | 'RPA_RATE_LIMITED';
 
 export class CommerceError extends Error {
   readonly code: CommerceErrorCode;
@@ -60,6 +63,12 @@ export function httpStatusFor(code: CommerceErrorCode): number {
       return 400;
     case 'VLM_UNAVAILABLE':
       return 503;
+    case 'RPA_PLATFORM_UNKNOWN':
+      return 404;
+    case 'RPA_COLLECT_FAILED':
+      return 502;
+    case 'RPA_RATE_LIMITED':
+      return 429;
   }
 }
 

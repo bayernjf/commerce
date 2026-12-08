@@ -6,6 +6,14 @@ import { issueCartToken, verifyCartToken } from '../storefront/cart-token.js';
 import { authorizeServiceCredential, verifyServiceCredential } from '../auth/service-identity.js';
 import { clientAddress, createFixedWindowLimiter } from './rate-limit.js';
 import { ContentRoiReadModel } from '../content/content-roi.js';
+import {
+  collectAndRecordMetrics,
+  getMetricsAdapter,
+  listMetricsAdapters,
+  type RpaRowTarget,
+} from '../content/metrics-adapter.js';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { checkCopy, platformForChannel, type PlatformId } from '../content/compliance.js';
 
 /** Anonymous cart creation: 20 carts per minute per client address. */
@@ -186,7 +194,7 @@ export function registerHttpRoutes(
       if (status === 503 && alertKind) {
         deps.reporter?.report(alertKind, 'warning', err.message, { code: err.code });
       }
-      return c.json({ error: errorBody(err) }, status as 400 | 401 | 404 | 409 | 422 | 423 | 501 | 503);
+      return c.json({ error: errorBody(err) }, status as 400 | 401 | 404 | 409 | 422 | 423 | 429 | 501 | 502 | 503);
     }
     // Unknown exceptions must not echo their text to the client (Tier0 review
     // 2026-10-30 H2): driver/table details leak through err.message. The
@@ -385,6 +393,66 @@ export function registerHttpRoutes(
       metrics: await services.contentPerformance.list(filter),
       summary: await services.contentPerformance.summarizeByChannel(),
     });
+  });
+
+  // RPA read-back: collect platform metrics through a registered adapter and
+  // write them back as content measurements. Registered before
+  // `/api/v1/content/:id`-shaped routes (none today) and after the plain
+  // `/content/metrics` handler, which shares the prefix but not the segment
+  // count. The ops bearer guard above covers this path: resource `content`,
+  // write scope.
+  app.post('/api/v1/content/metrics/rpa', async (c) => {
+    const body = (await c.req.json().catch(() => ({}))) as {
+      platform?: unknown;
+      since?: unknown;
+      stateDir?: unknown;
+      byExternalId?: unknown;
+      defaults?: unknown;
+    };
+    const platform = typeof body.platform === 'string' ? body.platform.trim() : '';
+    if (!platform) throw new CommerceError('VALIDATION_FAILED', 'platform is required');
+    const adapter = getMetricsAdapter(platform);
+    if (!adapter) {
+      throw new CommerceError('RPA_PLATFORM_UNKNOWN', `unknown_platform: ${platform}`, false, {
+        registered: listMetricsAdapters(),
+      });
+    }
+    const since =
+      typeof body.since === 'number' && Number.isFinite(body.since) && body.since >= 0 ? body.since : 0;
+    const stateDir =
+      typeof body.stateDir === 'string' && body.stateDir.trim() !== ''
+        ? body.stateDir.trim()
+        : (process.env['COMMERCE_RPA_STATE_DIR'] ?? join(tmpdir(), 'commerce-rpa-state'));
+    const byExternalId =
+      body.byExternalId !== null && typeof body.byExternalId === 'object' && !Array.isArray(body.byExternalId)
+        ? (body.byExternalId as Record<string, RpaRowTarget>)
+        : undefined;
+    const defaults =
+      body.defaults !== null && typeof body.defaults === 'object' && !Array.isArray(body.defaults)
+        ? (body.defaults as { productId?: string; channel?: string })
+        : undefined;
+
+    try {
+      const result = await collectAndRecordMetrics({
+        adapter,
+        stateDir,
+        since,
+        ...(byExternalId ? { byExternalId } : {}),
+        ...(defaults ? { defaults } : {}),
+        record: (input) => services.contentPerformance.record(input),
+      });
+      return c.json(result);
+    } catch (error) {
+      // Throttling and validation keep their own codes; everything the adapter
+      // throws is a 502 with the adapter's message, which is the actionable part.
+      if (error instanceof CommerceError) throw error;
+      throw new CommerceError(
+        'RPA_COLLECT_FAILED',
+        error instanceof Error ? error.message : String(error),
+        true,
+        { platform },
+      );
+    }
   });
 
   app.post('/api/v1/content/costs', async (c) => {
