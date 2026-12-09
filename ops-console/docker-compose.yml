@@ -33,7 +33,7 @@ services:
       OPS_NOTIFY_STORE_FILE: /app/data/notify-deliveries.jsonl
       OPS_DECISION_WEBHOOK_LOG: /app/data/inbound-decision-events.jsonl
     ports:
-      - "3043:3022"
+      - "127.0.0.1:3043:3022"
     volumes:
       - ./data:/app/data
     networks: [default, tier0-net]
