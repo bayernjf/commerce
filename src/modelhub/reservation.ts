@@ -8,7 +8,7 @@
 // createReservedModelKit() from the opt-in feature. Everything here fails
 // closed: an unset reservation means no model, never an implicit paid call.
 
-import { initModelKit, type ModelKit } from '@model-hub/model-kit';
+import { initModelKit, type ModelKit } from '@bayjf/model-kit';
 
 const OFF_VALUES = new Set(['1', 'true', 'yes', 'on']);
 
@@ -41,6 +41,20 @@ export class ModelHubNotOptedIn extends Error {
   }
 }
 
+// The kit hands the observer one opaque string (`usage report failed: HTTP 400`
+// or a network message). A 4xx means the hub refused what we sent — a bad
+// feature label or a revoked token — which is our bug and must read as such;
+// a 5xx or a network error is transport. Same split loom adopted after its
+// reports sat silently in a 400 for two rounds.
+export function usageReportRejected(reason: string): boolean {
+  const status = /HTTP (\d{3})/.exec(reason)?.[1];
+  return status !== undefined && status.startsWith('4');
+}
+
+export function formatUsageReportFailure(reason: string): string {
+  return `[growth-os] ${usageReportRejected(reason) ? 'usage report REJECTED' : 'usage report failed'}: ${reason}`;
+}
+
 // Lazy opt-in entry point. Never called from boot. Resolves fail-closed when
 // the reservation is off; the returned kit pulls its catalog on init() (the
 // caller owns that lifecycle). fetchOverride exists for offline tests.
@@ -57,5 +71,10 @@ export async function createReservedModelKit(
     token: env.MODEL_HUB_TOKEN,
     cachePath: reservation.cachePath,
     ...(fetchOverride ? { fetch: fetchOverride } : {}),
+    // Never let a rejected report vanish: without an observer the kit swallows
+    // the failure entirely, which is how loom reported nothing for two rounds.
+    onUsageReportError: reason => {
+      process.stderr.write(`${formatUsageReportFailure(reason)}\n`);
+    },
   });
 }

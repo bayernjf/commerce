@@ -1,0 +1,142 @@
+---
+import '../styles/tokens.css';
+import '../styles/islands.css';
+import { APP_TITLE, NAV_ITEMS } from '../consts';
+
+interface Props {
+  title: string;
+  session: { username: string; role: 'owner' | 'operator' };
+}
+const { title, session } = Astro.props;
+const currentPath = Astro.url.pathname;
+---
+
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title} · {APP_TITLE}</title>
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">跳到主内容</a>
+    <div class="shell">
+      <aside class="sidebar">
+        <div class="brand">
+          <span class="brand-mark">◆</span>
+          <span class="brand-text">ops-console</span>
+        </div>
+        <nav aria-label="主导航">
+          {NAV_ITEMS.map((item) => (
+            <a
+              class:list={['nav-item', { active: currentPath.startsWith(item.href) }]}
+              href={item.href}
+              aria-current={currentPath.startsWith(item.href) ? 'page' : undefined}
+            >
+              {item.label}
+            </a>
+          ))}
+        </nav>
+        <div class="sidebar-foot">
+          <div class="user">
+            <span class="user-name">{session.username}</span>
+            <span class={`tag tag--${session.role === 'owner' ? 'D3' : 'D1'}`}>{session.role}</span>
+          </div>
+          <button class="btn btn--ghost" id="logout-btn">退出</button>
+        </div>
+      </aside>
+      <main class="content" id="main-content" tabindex="-1">
+        <header class="page-head">
+          <h1>{title}</h1>
+        </header>
+        <slot />
+      </main>
+    </div>
+    <script>
+      document.getElementById('logout-btn')?.addEventListener('click', async () => {
+        await fetch('/api/auth/logout', { method: 'POST' });
+        window.location.href = '/login';
+      });
+    </script>
+    <style>
+      .skip-link {
+        position: absolute;
+        left: 12px;
+        top: -48px;
+        z-index: 100;
+        padding: 10px 14px;
+        border-radius: 6px;
+        background: var(--power);
+        color: var(--steel-950);
+        font-weight: 600;
+        transition: top 0.15s ease;
+      }
+      .skip-link:focus { top: 12px; }
+      .shell { display: grid; grid-template-columns: 220px 1fr; min-height: 100vh; min-height: 100dvh; }
+      .sidebar {
+        background: var(--steel-900);
+        border-right: var(--hair);
+        padding: 18px 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .brand { display: flex; align-items: center; gap: 8px; padding: 4px 8px 16px; }
+      .brand-mark { color: var(--power); font-size: 18px; }
+      .brand-text { font-family: var(--mono); font-weight: 700; letter-spacing: 0.04em; }
+      .nav-item {
+        display: block;
+        padding: 9px 10px;
+        border-radius: 6px;
+        color: var(--ink-dim);
+        text-decoration: none;
+        font-size: 13px;
+      }
+      .nav-item:hover { background: var(--steel-800); color: var(--ink); }
+      .nav-item.active { background: var(--steel-800); color: var(--data); border-left: 2px solid var(--data); }
+      .sidebar-foot { margin-top: auto; padding-top: 12px; border-top: var(--hair); }
+      .user { display: flex; align-items: center; justify-content: space-between; padding: 4px 8px 10px; }
+      .user-name { font-family: var(--mono); font-size: 13px; }
+      .content { padding: 22px 28px; max-width: 1280px; min-width: 0; width: 100%; }
+      .page-head h1 { font-size: 18px; margin: 0 0 18px; font-weight: 600; }
+
+      /* Mobile: sidebar collapses into a top block with a horizontally
+         scrollable nav strip; content takes the full width. */
+      @media (max-width: 768px) {
+        .shell { grid-template-columns: 1fr; align-content: start; }
+        /* Grid items default to min-width:auto, which lets wide descendants
+           (nav strip, tables) force the single column past the viewport. */
+        .sidebar, .content { min-width: 0; }
+        .sidebar {
+          border-right: none;
+          border-bottom: var(--hair);
+          padding: 12px 14px 10px;
+          gap: 8px;
+        }
+        .brand { padding: 0 8px 2px 0; }
+        .sidebar nav {
+          display: flex;
+          gap: 2px;
+          overflow-x: auto;
+          margin: 0 -14px;
+          padding: 0 14px 2px;
+        }
+        .nav-item { white-space: nowrap; padding: 10px 12px; }
+        .nav-item.active { border-left: none; border-bottom: 2px solid var(--data); }
+        .sidebar-foot {
+          margin-top: 0;
+          padding-top: 8px;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 12px;
+        }
+        .user { padding: 0; }
+        .sidebar-foot .btn { min-height: 44px; }
+        .nav-item { min-height: 44px; display: inline-flex; align-items: center; }
+        .btn, .btn--sm { min-height: 44px; }
+        .filter select { min-height: 44px; }
+        .content { padding: 16px 14px; max-width: none; }
+      }
+    </style>
+  </body>
+</html>

@@ -1,11 +1,15 @@
 {
-  "name": "growth-os",
+  "name": "commerce",
   "version": "0.1.0",
   "private": true,
-  "description": "Operations personal agent for growth: market research, demand discovery, prospecting, CRM and outreach. G1 is read-only research (signal engine + reports); outbound actions are gated by zeus (Tier0 G1).",
+  "description": "Tier0 commerce hub: self-operated commerce loop (commerce-os) + growth operations (growth) + ops console (ops-console) as npm workspaces; decisions are delegated to zeus via zeus-client.",
   "type": "module",
+  "workspaces": [
+    "commerce-os",
+    "ops-console"
+  ],
   "engines": {
-    "node": ">=22.0.0"
+    "node": ">=22.12.0"
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
@@ -26,15 +30,18 @@
     "check:site-urls": "node scripts/check-site-urls.mjs",
     "smoke:offline": "sh scripts/dogfood-smoke.sh",
     "gsc:auth": "node dist/execution/cli/gsc-auth.js",
-    "smoke": "npm run build && node --experimental-sqlite scripts/smoke.mjs"
+    "smoke": "npm run build && node --experimental-sqlite scripts/smoke.mjs",
+    "build:all": "npm run build && npm run build -w commerce-os && npm run build -w ops-console",
+    "test:all": "npm run test && npm run test -w commerce-os && npm run test -w ops-console",
+    "typecheck:all": "npm run typecheck && npm run typecheck -w commerce-os && npm run typecheck -w ops-console"
   },
   "dependencies": {
+    "@bayjf/model-kit": "^0.5.1",
     "@hono/node-server": "^1.13.0",
     "hono": "^4.13.13",
     "nodemailer": "^6.9.16",
     "pg": "^8.23.1",
-    "zeus-client": "file:../zeus/packages/zeus-client",
-    "@model-hub/model-kit": "file:../model-hub/packages/model-kit"
+    "zeus-client": "file:../zeus/packages/zeus-client"
   },
   "devDependencies": {
     "@types/node": "^22.10.5",

@@ -1,8 +1,9 @@
-# growth-os
+# commerce
 
-Operations personal agent for growth: **market research, demand discovery,
-prospecting, CRM and outreach**. It is an L3 business system in the Tier0
-portfolio, sibling to `commerce-os`, orchestrated by the `zeus` kernel.
+Commerce operations and growth application: **market research, demand discovery,
+prospecting, CRM and outreach**, plus the operations console. It is an L3
+business system in the Tier0 portfolio, orchestrated by the `zeus` kernel;
+`commerce-os` and `ops-console` are its npm workspaces.
 
 The repo hosts two planes: the **research plane** (G1 read-only loop) and the
 **execution plane** (absorbed from `growth-agent` on 2026-12-03, at
@@ -17,8 +18,8 @@ The repo hosts two planes: the **research plane** (G1 read-only loop) and the
 | G3 | Email outreach, gated by zeus (default D2 human approval; no send without sign-off) | planned |
 | G4 | Operations hardening (real credentials, hosted persistence, remote) | external-blocked |
 
-Explicitly **not** in scope: shopping / ticketing / payments (owned by
-commerce-os), autonomous sending, self-built models.
+Explicitly **not** in scope: shopping / ticketing / payments (provided by the
+`commerce-os` workspace), autonomous sending, self-built models.
 
 ## G1 in one loop
 
@@ -53,14 +54,14 @@ npm install
 npm run build
 npm run migrate:up          # creates ./data/growth-os.db (sqlite)
 cp .env.example .env        # set GROWTH_API_TOKEN (required; boot is fail-closed)
-npm start                   # http://127.0.0.1:8788, GROWTH_SEARCH_MODE=offline
+npm start                   # http://127.0.0.1:3044, GROWTH_SEARCH_MODE=offline
 
 # quick loop (every /api/v1 route requires the bearer token)
 TOKEN=<value of GROWTH_API_TOKEN>
-curl -X POST localhost:8788/api/v1/research/topics \
+curl -X POST localhost:3044/api/v1/research/topics \
   -H "Authorization: Bearer $TOKEN" -H 'content-type: application/json' \
   -d '{"title":"AI CRM demand","keywords":["ai crm","outreach"],"signalTypes":["need","pain","comparison","trend"]}'
-curl -X POST localhost:8788/api/v1/research/run \
+curl -X POST localhost:3044/api/v1/research/run \
   -H "Authorization: Bearer $TOKEN" -H 'content-type: application/json' \
   -d '{"topicId":"<topic_id>"}'
 ```
@@ -77,7 +78,7 @@ GSC/SERP candidates ──▶ zeus D2 human review ──▶ draft + QA gates
                                                                   ──▶ weekly operating report
 ```
 
-- **Serve**: `npm run start:exec` → `http://127.0.0.1:8790`; answers `healthz`,
+- **Serve**: `npm run start:exec` → `http://127.0.0.1:3042`; answers `healthz`,
   `metrics`, and the inbound `zeus` / `github` webhooks plus startup self-checks.
 - **Batch CLI**: `npm run batch -- <command>` with
   `daily | production | verify | report | packet | demo | health | history | check-config`.
@@ -166,7 +167,7 @@ Nested event lists follow the same envelope.
 ### Operator review CLI
 
 ```bash
-export GROWTH_URL=http://127.0.0.1:8788
+export GROWTH_URL=http://127.0.0.1:3044
 export GROWTH_API_TOKEN=<token>
 
 npm run review -- list                         # pending insights

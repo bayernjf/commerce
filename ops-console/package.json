@@ -1,0 +1,45 @@
+{
+  "name": "ops-console",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "predev": "node --experimental-strip-types --env-file-if-exists=.env scripts/verify-required-env.ts",
+    "dev": "node --env-file-if-exists=.env ../node_modules/astro/bin/astro.mjs dev --host 127.0.0.1 --port 3040",
+    "prestart": "node --experimental-strip-types --env-file-if-exists=.env scripts/verify-required-env.ts",
+    "start": "node --experimental-sqlite --env-file-if-exists=.env dist/server/entry.mjs",
+    "build": "astro build",
+    "check": "astro check",
+    "typecheck": "astro check",
+    "test": "vitest run",
+    "backup": "node --experimental-strip-types scripts/backup-ops-console.ts",
+    "lint": "eslint .",
+    "dev:upstream": "bash scripts/dev-upstream.sh",
+    "dev:receiver": "node --experimental-sqlite --env-file=.env scripts/fake-webhook-receiver.ts",
+    "check:tokens": "node scripts/check-tokens.mjs"
+  },
+  "dependencies": {
+    "@astrojs/check": "^0.9.10",
+    "@astrojs/node": "^11.1.9",
+    "@astrojs/react": "^5.0.0",
+    "@bayjf/model-kit": "^0.5.0",
+    "astro": "^7.4.5",
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8"
+  },
+  "devDependencies": {
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
+    "@types/node": "^22.10.5",
+    "@types/react": "^19.2.18",
+    "@types/react-dom": "^19.2.5",
+    "eslint": "^9.0.0",
+    "jsdom": "^30.1.3",
+    "typescript": "^5.7.2",
+    "typescript-eslint": "^8.0.0",
+    "vitest": "^2.1.0"
+  }
+}

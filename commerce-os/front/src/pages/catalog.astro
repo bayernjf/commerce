@@ -1,0 +1,64 @@
+---
+import { fetchCatalog, lowestPrice, formatPrice } from '../lib/api';
+import '../styles/storefront.css';
+const result = await fetchCatalog();
+const catalog = result.ok ? result.data : [];
+const isCatalog = Astro.url.pathname.startsWith('/catalog');
+---
+<html lang="zh">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>全部商品 · Bay 店铺</title>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">跳到主要内容</a>
+    <header class="site-header">
+      <a class="brand" href="/">Bay 店铺</a>
+      <nav class="site-nav" aria-label="主导航">
+        <a class="nav-link" href="/">首页</a>
+        <a class="nav-link" href="/catalog" aria-current={isCatalog ? 'page' : undefined}>全部商品</a>
+      </nav>
+    </header>
+
+    <main id="main" class="container">
+      <h1 class="page-title">全部商品</h1>
+      <p class="section-note">按上架顺序展示当前在售商品。</p>
+
+      {
+        !result.ok ? (
+          <div class="error-state" role="alert">
+            <h2>商店服务暂时不可用</h2>
+            <p>{result.error.message}。这不是“没有商品”，请稍后重试。</p>
+            <div class="state-actions">
+              <a class="btn btn-primary" href="/catalog">重新加载</a>
+              <a class="btn btn-secondary" href="/">返回首页</a>
+            </div>
+          </div>
+        ) : catalog.length > 0 ? (
+          <div class="grid">
+            {catalog.map((item) => (
+              <a class="card" href={`/catalog/${item.productId}`}>
+                <div class="card-cover" aria-hidden="true">{item.title.slice(0, 1)}</div>
+                <h3>{item.title}</h3>
+                <div class="price">{formatPrice(lowestPrice(item), item.skus[0]?.currency ?? 'CNY')} 起</div>
+                <div class="sku-count">{item.skus.length} 个规格</div>
+              </a>
+            ))}
+          </div>
+        ) : (
+          <div class="empty-state">
+            <h2>暂无在售商品</h2>
+            <p>商品目录为空，可能是尚未上架。可以稍后再来或返回首页。</p>
+            <div class="state-actions">
+              <a class="btn btn-primary" href="/catalog">刷新列表</a>
+              <a class="btn btn-secondary" href="/">返回首页</a>
+            </div>
+          </div>
+        )
+      }
+    </main>
+
+    <footer class="site-footer">Bay storefront · Astro SSR · data: commerce-os /api/v1/storefront/catalog</footer>
+  </body>
+</html>

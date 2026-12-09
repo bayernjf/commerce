@@ -15,7 +15,7 @@ Options:
   --help     Show this help.
 
 Environment:
-  GROWTH_URL         API base URL (default http://127.0.0.1:8788)
+  GROWTH_URL         API base URL (default http://127.0.0.1:3044)
   GROWTH_API_TOKEN   Bearer token (required; boot is fail-closed)
 
 Example:
@@ -111,7 +111,7 @@ export function parseReviewArgs(argv: string[]): ReviewArgs {
 }
 
 function baseUrl(): string {
-  return (process.env.GROWTH_URL ?? `http://127.0.0.1:${process.env.GROWTH_PORT ?? '8788'}`).replace(/\/$/, '');
+  return (process.env.GROWTH_URL ?? `http://127.0.0.1:${process.env.GROWTH_PORT ?? '3044'}`).replace(/\/$/, '');
 }
 
 async function api<T>(path: string, init?: RequestInit): Promise<T> {

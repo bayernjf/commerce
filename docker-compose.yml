@@ -44,7 +44,7 @@ services:
       - growth-os-data:/data
     ports:
       # Loopback only; the reverse proxy exposes 80/443 publicly.
-      - "127.0.0.1:8788:8788"
+      - "127.0.0.1:3044:8788"
     networks: [default, tier0-net]
     restart: unless-stopped
     logging: *default-logging
@@ -77,7 +77,7 @@ services:
       - gsc_tokens:/data/gsc-tokens
       - reports:/data/reports
     ports:
-      - "127.0.0.1:8790:8790"
+      - "127.0.0.1:3042:8790"
     depends_on:
       zeus: {condition: service_healthy}
     healthcheck:

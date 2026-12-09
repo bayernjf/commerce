@@ -54,6 +54,28 @@ jobs:
       - name: Unit + contract tests
         run: npm test
 
+      # Release audit gate: themis is a sibling repo, cloned next to the
+      # workspace like zeus above. The gate runs inside commerce-os, which
+      # owns audit.config.json.
+      - name: "Clone and build sibling themis"
+        run: |
+          AUDIT_DIR="$GITHUB_WORKSPACE/../themis"
+          git clone --depth 1 https://github.com/${{ github.repository_owner }}/themis.git "$AUDIT_DIR"
+          npm ci --prefix "$AUDIT_DIR" --no-audit --no-fund
+          npm run build --prefix "$AUDIT_DIR"
+
+      - name: "Release audit gate (themis)"
+        working-directory: commerce-os
+        run: node "$GITHUB_WORKSPACE/../themis/dist/cli.js" --repo . --config audit.config.json --profile release --out .themis/release
+
+      - name: "Upload audit evidence"
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: themis-release
+          path: commerce-os/.themis/release
+          if-no-files-found: warn
+
   # Container smoke (2026-11-07): the image must build, the process must come
   # up, and the boot-time migration runner must apply the paired migrations.
   # Mirrors the sibling Tier 0 image shape (growth-agent / model-hub) without

@@ -4,8 +4,10 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   createReservedModelKit,
+  formatUsageReportFailure,
   ModelHubNotOptedIn,
   readModelHubReservation,
+  usageReportRejected,
 } from './reservation.js';
 
 describe('readModelHubReservation (W7-1 opt-in placeholder)', () => {
@@ -48,6 +50,27 @@ describe('readModelHubReservation (W7-1 opt-in placeholder)', () => {
       MODEL_HUB_CACHE_PATH: '/tmp/x.json',
     });
     expect(r.cachePath).toBe('/tmp/x.json');
+  });
+});
+
+describe('usage report failure classification', () => {
+  it('treats a 4xx as rejected (our bug), not transport', () => {
+    expect(usageReportRejected('usage report failed: HTTP 400')).toBe(true);
+    expect(usageReportRejected('usage report failed: HTTP 401')).toBe(true);
+    expect(usageReportRejected('usage report failed: HTTP 422')).toBe(true);
+  });
+
+  it('keeps 5xx and network errors as transport failures', () => {
+    expect(usageReportRejected('usage report failed: HTTP 500')).toBe(false);
+    expect(usageReportRejected('usage report failed: HTTP 503')).toBe(false);
+    expect(usageReportRejected('fetch failed')).toBe(false);
+    expect(usageReportRejected('usage report network error')).toBe(false);
+  });
+
+  it('labels the two outcomes differently so a log grep can tell them apart', () => {
+    expect(formatUsageReportFailure('usage report failed: HTTP 400')).toContain('REJECTED');
+    expect(formatUsageReportFailure('usage report failed: HTTP 503')).not.toContain('REJECTED');
+    expect(formatUsageReportFailure('usage report failed: HTTP 503')).toContain('usage report failed');
   });
 });
 
