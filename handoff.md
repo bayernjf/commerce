@@ -83,6 +83,7 @@
 
 ## Current state（2026-11-04，2026-11-02 评审修复批已落码并过门、已落 dev（未上 main）；此前 M1 销售闭环 OP-10~14/18 已合 main）
 
+- **2026-12-09 端口收口（ops-console）**：`ops-console/docker-compose.yml` 的 `3043:3022` 改 `127.0.0.1:3043:3022`，容器重建后 `ops-console` 绑回环、`/` 仍 302（登录墙）。未提交。
 - **2026-11-02 评审修复批（2026-11-04 落码并过门；已落 dev（未上 main）——`5b32375`/`693e655`/`1513338`/`2ad4d60`/`cf78933`/`19cba25` 经 `git branch -r --contains` 仅命中 `origin/dev`；评审原文见 `docs/reviews/code-review-2026-11-02.md`）**：
   - `/mcp` 未配置 token 改为 fail-closed 401（`src/api/mcp-http.ts`，提交 `5b32375`）。
   - 订单号改由数据库序列在插入事务内分配，消除 `countOrders()+1` 并发撞号；新增 `013_orders_contract_unique` 与 `014_order_number_sequence` 双方言迁移（提交 `693e655`）。
