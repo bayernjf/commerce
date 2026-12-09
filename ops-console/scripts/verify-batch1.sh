@@ -4,7 +4,7 @@
 # 对运行中的真实服务跑：
 #   zeus      http://127.0.0.1:3020
 #   commerce  http://127.0.0.1:3021
-#   ops-console SSR http://127.0.0.1:3022
+#   ops-console SSR http://127.0.0.1:3040
 #
 # 覆盖 CONTRACT §5 第 1/2/4/5 条：
 #   未登录 401/302；operator 改阈值 403；operator 审批 D3 403；
@@ -18,7 +18,7 @@ set -u
 cd "$(dirname "$0")/.."
 set -a; . ./.env; set +a
 
-OPS="${OPS_BASE_URL:-http://127.0.0.1:3022}"
+OPS="${OPS_BASE_URL:-http://127.0.0.1:3040}"
 ZEUS="${ZEUS_BASE_URL:-http://127.0.0.1:3020}"
 COMMERCE="${COMMERCE_BASE_URL:-http://127.0.0.1:3021}"
 ZEUS_TOKEN="${ZEUS_INTERNAL_TOKEN:-local-zeus-token}"

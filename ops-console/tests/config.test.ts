@@ -52,7 +52,7 @@ describe('config fail-closed on missing secrets', () => {
   it('keeps non-sensitive defaults for non-secret config', () => {
     const cfg = loadConfig();
     expect(cfg.host).toBe('127.0.0.1');
-    expect(cfg.port).toBe(3022);
+    expect(cfg.port).toBe(3040);
     expect(cfg.accounts.owner.username).toBe('owner');
     expect(cfg.zeus.baseUrl).toBe('http://127.0.0.1:3020');
   });

@@ -8,7 +8,7 @@
   },
   "scripts": {
     "predev": "node --experimental-strip-types --env-file-if-exists=.env scripts/verify-required-env.ts",
-    "dev": "node --env-file-if-exists=.env ../node_modules/astro/bin/astro.mjs dev --host 127.0.0.1 --port 3022",
+    "dev": "node --env-file-if-exists=.env ../node_modules/astro/bin/astro.mjs dev --host 127.0.0.1 --port 3040",
     "prestart": "node --experimental-strip-types --env-file-if-exists=.env scripts/verify-required-env.ts",
     "start": "node --experimental-sqlite --env-file-if-exists=.env dist/server/entry.mjs",
     "build": "astro build",

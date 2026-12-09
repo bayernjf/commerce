@@ -117,7 +117,7 @@ async function main(): Promise<void> {
     reporter,
     ...(dataDir ? { dataDir } : {}),
   });
-  const port = Number(process.env.COMMERCE_PORT ?? 8787);
+  const port = Number(process.env.COMMERCE_PORT ?? 3046);
   const host = process.env.COMMERCE_HOST ?? '127.0.0.1';
 
   // node:http via @hono/node-server (Node runtime).

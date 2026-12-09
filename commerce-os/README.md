@@ -51,7 +51,7 @@ npm run build
 
 npm run migrate:up         # 本地 sqlite 迁移（默认 ./data/commerce-os.db）
 SERVICE_IDENTITY_VERIFY_KEY=local-dev-verify-key-that-is-32-chars npm start
-# http://127.0.0.1:8787 （node --experimental-sqlite）
+# http://127.0.0.1:3046 （node --experimental-sqlite）
 ```
 
 本地要调 `/api/v1` 时，用同一把 key 铸一枚短期凭证（生产由 model-hub 签发）：
@@ -78,7 +78,7 @@ node ../themis/dist/cli.js --repo . --config audit.config.json --profile release
 旧的 `COMMERCE_API_TOKEN` 静态 Bearer 已于 2026-12 物理下线。
 
 本地 API 文档默认关闭；在 loopback 开发/管理实例显式开启后访问
-`http://127.0.0.1:8787/docs`（`/openapi.json` 返回同一份合同）：
+`http://127.0.0.1:3046/docs`（`/openapi.json` 返回同一份合同）：
 
 ```bash
 SERVICE_IDENTITY_VERIFY_KEY=local-dev-verify-key-that-is-32-chars COMMERCE_DOCS_ENABLED=true npm start

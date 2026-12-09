@@ -59,7 +59,7 @@ export function loadConfig(): AppConfig {
   const mailMode = process.env.GROWTH_MAIL_MODE === 'smtp' ? 'smtp' : 'off';
   return {
     host: process.env.GROWTH_HOST ?? '127.0.0.1',
-    port: num('GROWTH_PORT', 8788),
+    port: num('GROWTH_PORT', 3044),
     apiToken: process.env.GROWTH_API_TOKEN || undefined,
     dbDriver,
     sqlitePath: process.env.GROWTH_SQLITE_PATH ?? './data/growth-os.db',

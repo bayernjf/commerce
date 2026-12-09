@@ -13,8 +13,8 @@
 | zeus 决策/组织 API | 3020 | 上游，`../zeus`，bearer 仅服务端持有 |
 | commerce-os API | 3021 | 上游，`../commerce-os`，bearer 仅服务端持有 |
 | model-hub admin API | 8791 | 上游，`../model-hub`，owner 会话 cookie 仅服务端持有 |
-| **ops-console SSR** | **3022** | 页面 + 服务端端点，同进程 |
-| 本地假 webhook 接收端 | 3023 | 仅本地通知验证（脚本） |
+| **ops-console SSR** | **3040** | 页面 + 服务端端点，同进程 |
+| 本地假 webhook 接收端 | 3041 | 仅本地通知验证（脚本） |
 
 ## 1. 认证与最小 RBAC
 
@@ -83,12 +83,12 @@ RBAC 矩阵（`src/server/rbac.ts`）：
 { "event":"pending", "decisionId":"…", "grade":"D2", "domain":"…", "intent":"…",
   "amount":{"value":1299,"currency":"CNY"}, "ruleId":"…", "status":"blocked",
   "createdAt":"…", "timeoutAt":"…",
-  "deepLink":"http://127.0.0.1:3022/app/approvals/dec_…",
+  "deepLink":"http://127.0.0.1:3040/app/approvals/dec_…",
   "message":"[D2 待审批] …（金额/规则/超时）" }
 ```
 - 端点：`GET /api/notify/config`（登录可读，webhookUrl 脱敏）、`PUT /api/notify/config`（owner-only）、`GET /api/notify/deliveries`（登录可读）、`POST /api/notify/test`（owner-only）。
 - 通知页：`/app/notifications`（配置 + 投递日志）。
-- 本地接收端：`scripts/fake-webhook-receiver.ts`（3023；`POST /hook` 收、`GET /received` 查）。
+- 本地接收端：`scripts/fake-webhook-receiver.ts`（3041；`POST /hook` 收、`GET /received` 查）。
 
 ## 4. 第二批交付（受控写，第一批验收后再做）
 

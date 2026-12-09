@@ -18,8 +18,8 @@ Tier0 产品族的**运营控制台**（M8）：单进程 SSR 工作台，让日
 |---|---|
 | zeus（上游） | 3020 |
 | commerce-os（上游） | 3021 |
-| **ops-console SSR（单进程）** | **3022** |
-| 本地假 webhook 接收端 | 3023 |
+| **ops-console SSR（单进程）** | **3040** |
+| 本地假 webhook 接收端 | 3041 |
 
 ## 本地运行
 ```bash
@@ -31,8 +31,8 @@ cp .env.example .env          # 本地占位账号/token，勿提交真实密钥
 npm install
 
 npm run dev:upstream          # zeus(3020) + commerce(3021)
-npm run dev                   # SSR 控制台(3022)，打开 http://127.0.0.1:3022
-npm run dev:receiver          # 通知本地验收：假 webhook 接收端(3023)
+npm run dev                   # SSR 控制台(3040)，打开 http://127.0.0.1:3040
+npm run dev:receiver          # 通知本地验收：假 webhook 接收端(3041)
 ```
 用 `.env` 中的 owner / operator 账号登录（本地默认密码 owner-change-me / operator-change-me）。
 `OPS_SESSION_SECRET`、两个角色密码、`ZEUS_INTERNAL_TOKEN` 为必填：
@@ -69,7 +69,7 @@ npm test            # Vitest（RBAC/契约/通知本地端到端）
 ```bash
 bash scripts/seed-dev.sh         # 一次性：幂等建沙箱渠道账号 + 演示商品（免凭据）
 bash scripts/verify-batch1.sh    # 401/403、D3 owner-only、审批与 zeus 一致、看板口径：PASS 29/0
-bash scripts/verify-notify.sh    # 挂起→投递(≤60s)→幂等→深链接 200（脚本自起 3023 接收端）
+bash scripts/verify-notify.sh    # 挂起→投递(≤60s)→幂等→深链接 200（脚本自起 3041 接收端）
 bash scripts/verify-batch2.sh    # 上架 D3/拉单/库存/退款 D2 受控写闭环：PASS 21/0
 bash scripts/verify-batch3.sh    # zeus→console 签名推送/重播幂等/traces 页面：PASS 11/0
 ```

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # verify-batch3.sh — console-side wiring (next batch) real-process checks:
-#   zeus 3020 + commerce 3021 + ops-console 3022 (all REAL processes).
+#   zeus 3020 + commerce 3021 + ops-console 3040 (all REAL processes).
 #
 # Proves:
 #   1. zeus -> console inbound decision webhook: signed `created` event lands
@@ -14,7 +14,7 @@ set -u
 cd "$(dirname "$0")/.."
 set -a; . ./.env; set +a
 
-OPS="http://127.0.0.1:3022"
+OPS="http://127.0.0.1:3040"
 ZEUS="http://127.0.0.1:3020"
 ZEUS_TOKEN="${ZEUS_INTERNAL_TOKEN:-local-zeus-token}"
 SECRET="${OPS_DECISION_WEBHOOK_SECRET:?set OPS_DECISION_WEBHOOK_SECRET in .env}"
@@ -29,7 +29,7 @@ JAR=$(mktemp); trap 'rm -f "$JAR"' EXIT
 
 echo "== 0. health =="
 check "zeus 3020" 200 "$(curl -s -o /dev/null -w '%{http_code}' "$ZEUS/healthz")"
-check "console 3022" 200 "$(curl -s -o /dev/null -w '%{http_code}' "$OPS/healthz")"
+check "console 3040" 200 "$(curl -s -o /dev/null -w '%{http_code}' "$OPS/healthz")"
 
 echo "== 1. zeus -> console real signed push =="
 TS=$(date +%s)

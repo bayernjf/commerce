@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# verify-batch2.sh — Tier0 M8 第二批受控写真实闭环（3020/3021/3022）
+# verify-batch2.sh — Tier0 M8 第二批受控写真实闭环（3020/3021/3040）
 #
 # seed -> 新建商品(operator) -> 提交上架(423 D3) -> operator 上架审批 403
 #      -> owner 上架审批 -> listed -> 拉单(幂等) -> 库存调整
@@ -9,7 +9,7 @@ set -u
 cd "$(dirname "$0")/.."
 set -a; . ./.env; set +a
 
-OPS="http://127.0.0.1:3022"
+OPS="http://127.0.0.1:3040"
 COMMERCE="${COMMERCE_BASE_URL:-http://127.0.0.1:3021}"
 COMMERCE_TOKEN="$(bash scripts/mint-commerce-credential.sh)"
 

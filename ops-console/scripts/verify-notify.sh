@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # verify-notify.sh — end-to-end check against the REAL local services:
-#   zeus 3020 + ops-console 3022 (Astro dev/standalone) + fake receiver 3023.
+#   zeus 3020 + ops-console 3040 (Astro dev/standalone) + fake receiver 3041.
 #
 # What it proves (CONTRACT §3.3 / §5.6):
 #   1. A newly created D2 decision is delivered as a pending webhook card ≤ 60s.
@@ -14,9 +14,9 @@
 set -u
 
 ZEUS_URL="${ZEUS_BASE_URL:-http://127.0.0.1:3020}"
-OPS_URL="${OPS_PUBLIC_BASE_URL:-http://127.0.0.1:3022}"
-RECEIVER_URL="${OPS_NOTIFY_WEBHOOK_URL:-http://127.0.0.1:3023/hook}"
-RECEIVER_ROOT="http://127.0.0.1:3023"
+OPS_URL="${OPS_PUBLIC_BASE_URL:-http://127.0.0.1:3040}"
+RECEIVER_URL="${OPS_NOTIFY_WEBHOOK_URL:-http://127.0.0.1:3041/hook}"
+RECEIVER_ROOT="http://127.0.0.1:3041"
 ZEUS_TOKEN="${ZEUS_INTERNAL_TOKEN:-local-zeus-token}"
 OWNER_USER="${OPS_OWNER_USERNAME:-owner}"
 OWNER_PASS="${OPS_OWNER_PASSWORD:-owner-change-me}"
@@ -38,9 +38,9 @@ info "ops-console health"
 curl -fsS -m 3 "${OPS_URL}/healthz" >/dev/null || fail "ops-console ${OPS_URL} not reachable"
 
 # --- 1. receiver -------------------------------------------------------------
-# Always own the receiver for this run: free 3023, then start a clean one.
-info "freeing port 3023 and starting fake webhook receiver"
-EXISTING_PIDS="$(lsof -nP -iTCP:3023 -sTCP:LISTEN -t 2>/dev/null || true)"
+# Always own the receiver for this run: free 3041, then start a clean one.
+info "freeing port 3041 and starting fake webhook receiver"
+EXISTING_PIDS="$(lsof -nP -iTCP:3041 -sTCP:LISTEN -t 2>/dev/null || true)"
 if [ -n "${EXISTING_PIDS}" ]; then
   # shellcheck disable=SC2086
   kill ${EXISTING_PIDS} 2>/dev/null || true
@@ -48,7 +48,7 @@ if [ -n "${EXISTING_PIDS}" ]; then
 fi
 (
   cd "${REPO_DIR}"
-  WEBHOOK_RECEIVER_PORT=3023 WEBHOOK_RECEIVER_FILE="${TMP_DIR}/received.jsonl" \
+  WEBHOOK_RECEIVER_PORT=3041 WEBHOOK_RECEIVER_FILE="${TMP_DIR}/received.jsonl" \
     nohup node scripts/fake-webhook-receiver.ts >"${RECEIVER_LOG}" 2>&1 &
   echo $! >"${TMP_DIR}/pid"
 )

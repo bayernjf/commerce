@@ -23,17 +23,17 @@ services:
       # Keep the app's own config fields consistent with the socket above.
       OPS_HOST: 0.0.0.0
       OPS_PORT: 3022
-      OPS_PUBLIC_BASE_URL: http://127.0.0.1:3022
+      OPS_PUBLIC_BASE_URL: http://127.0.0.1:3043
       # Upstreams assumed to run on the macOS host (OrbStack host gateway).
-      ZEUS_BASE_URL: http://host.docker.internal:3020
-      COMMERCE_BASE_URL: http://host.docker.internal:3021
-      OPS_NOTIFY_WEBHOOK_URL: http://host.docker.internal:3023/hook
+      ZEUS_BASE_URL: http://host.docker.internal:8783
+      COMMERCE_BASE_URL: http://host.docker.internal:3046
+      OPS_NOTIFY_WEBHOOK_URL: http://host.docker.internal:3041/hook
       # Meetings dir and notify/inbound logs live under ./data on the host.
       OPS_MEETING_DIR: /app/data/meetings
       OPS_NOTIFY_STORE_FILE: /app/data/notify-deliveries.jsonl
       OPS_DECISION_WEBHOOK_LOG: /app/data/inbound-decision-events.jsonl
     ports:
-      - "3022:3022"
+      - "3043:3022"
     volumes:
       - ./data:/app/data
     networks: [default, tier0-net]

@@ -121,7 +121,7 @@ export function loadConfig(): AppConfig {
   const draftMode = process.env.GA_DRAFT_MODE === 'loom' ? 'loom' : 'inbox';
   return {
     host: process.env.GA_HOST ?? '127.0.0.1',
-    port: num('GA_PORT', 8790),
+    port: num('GA_PORT', 3042),
     dbDriver,
     sqlitePath: process.env.GA_SQLITE_PATH ?? './data/growth-agent.db',
     zeusMode,

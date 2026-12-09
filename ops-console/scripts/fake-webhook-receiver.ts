@@ -1,7 +1,7 @@
 /**
  * Local fake webhook receiver for T-M8-05 notification validation.
  *
- *   WEBHOOK_RECEIVER_PORT=3023 node scripts/fake-webhook-receiver.ts
+ *   WEBHOOK_RECEIVER_PORT=3041 node scripts/fake-webhook-receiver.ts
  *
  * Routes (pure node:http, zero deps):
  *  - POST /hook               append the notification payload as one JSONL line
@@ -18,7 +18,7 @@ import { appendFileSync, mkdirSync, readFileSync, writeFileSync, existsSync } fr
 import { dirname } from 'node:path';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 
-const port = Number(process.env.WEBHOOK_RECEIVER_PORT ?? 3023);
+const port = Number(process.env.WEBHOOK_RECEIVER_PORT ?? 3041);
 const file = process.env.WEBHOOK_RECEIVER_FILE ?? './data/fake-webhook-received.jsonl';
 mkdirSync(dirname(file), { recursive: true });
 
