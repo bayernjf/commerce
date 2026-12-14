@@ -3,4 +3,5 @@ dist/
 data/
 *.log
 .env
+.env.bak-*
 .DS_Store
