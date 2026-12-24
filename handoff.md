@@ -3,7 +3,7 @@
 ## 待办登记（标准）
 
 > 本段是本产品唯一活跃待办入口；详细背景见下方原有章节。完成一项改 `[x]`，并在“最近变更 / Recently shipped”留证据。
-> 最近同步：2026-12-03
+> 最近同步：2026-12-24
 
 <!-- tier0:todos v1 -->
 | id | title | status | priority | owner | next | evidence | updated |
@@ -13,6 +13,7 @@
 
 ### 已完成（历史）
 
+- [x] **T0-B3 Commerce 接入底座（G1 研究闭环本地验收）** — 已完成（2026-12-24）：按本地验证便利性选定 G1 为第三部分 MVP 代表链路；`npm run smoke`（6/6：health/topic/run/report/insight confirm/OpenAPI 63 paths）与 `npm run smoke:offline`（执行面全离线链）均通过；`GROWTH_PORT=3044` 手工入口验证通过（无 token 401、`/metrics` 200、online 缺搜索配置 422）；`npm run typecheck` + `npm test`（92 files / 743 tests）通过。范围与验收见 `../bayjf/docs/tier0/Tier0-第三部分MVP-Atlas-Loom-Commerce接入底座-拆解与任务书-2026-12-24.md` §4。
 - [x] **legacy `GROWTH_MCP_TOKEN` 物理下线** — 已完成（2026-12-03）：`/mcp` 只接受 model-hub 签发的 service-identity JWT（`SERVICE_IDENTITY_VERIFY_KEY` 本地验签，scope `growth-os:mcp:read`）；`GROWTH_MCP_TOKEN` 已从 `src/api/mcp-http.ts`、`src/config.ts`、`boot` posture、`serve.ts`、`scripts/onboard-zeus-watch.mjs`、`scripts/smoke.mjs`、`.env.example`、README 与测试删除。onboarding 脚本改为必须 `MODEL_HUB_URL` + `MODEL_HUB_TOKEN` 并下发 `credential`，不再发送 `token`。门：typecheck 0、lint 0、91 文件 / 735 用例全绿、build 通过。提交 `34fe846`。
 
 - [x] **T-G2-05 回访 watch 真实化** — 已完成（2026-11-22）：`scripts/onboard-zeus-watch.mjs` 修复 zeus 契约漂移（`realm` → `dataDomain`）、MCP token 必填与重复 watch 幂等；真实 E2E 跑通 `crm.listDueFollowups` → connector 握手 → `watch-tick` → `review` plan intent（参考执行体 completed），完成 followup 后 `dueCount=0`、watch 不再触发。证据 `/tmp/growth-watch-e2e/`。
